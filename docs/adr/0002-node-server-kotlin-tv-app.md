@@ -1,0 +1,3 @@
+# Node.js (TypeScript) Server, native Kotlin TV App with Media3
+
+The Server must run on both macOS and Windows from one codebase, so it is Node.js with TypeScript. The TV App is a native Android TV app in Kotlin using Media3 (ExoPlayer), because it gives the best playback of the files we actually have (MKV, HEVC, Dolby Digital Plus/AAC, embedded and .srt subtitles) and proper remote-control focus handling. We rejected cross-platform UI frameworks (React Native, Flutter) and a web-based TV App because their video playback and remote-control support on Google TV are weaker, and the TV only ever needs to run on Android.

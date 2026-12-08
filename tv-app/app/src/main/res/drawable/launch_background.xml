@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first frame before Android 12: the mark on the dark ground, so there is never a white flash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/background" />
+    <item android:width="120dp" android:height="120dp" android:gravity="center" android:drawable="@drawable/logo_mark" />
+</layer-list>

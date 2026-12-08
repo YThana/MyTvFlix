@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The MyTvFlix mark (screen, play button, stand: see ui/Logo.kt) inside the adaptive icon's 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.5" android:scaleY="0.5" android:translateX="24" android:translateY="23">
+        <path android:fillColor="@color/accent" android:fillType="evenOdd" android:pathData="M26,16 L94,16 A18,18 0 0 1 112,34 L112,70 A18,18 0 0 1 94,88 L26,88 A18,18 0 0 1 8,70 L8,34 A18,18 0 0 1 26,16 Z M50,37 L50,67 L76,52 Z" />
+        <path android:fillColor="@color/accent" android:pathData="M44,98 L76,98 A4,4 0 0 1 76,106 L44,106 A4,4 0 0 1 44,98 Z" />
+    </group>
+</vector>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash icon: 240dp, of which the inner 160dp circle shows. The mark sits in its middle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <group android:translateX="60" android:translateY="59">
+        <path android:fillColor="@color/accent" android:fillType="evenOdd" android:pathData="M26,16 L94,16 A18,18 0 0 1 112,34 L112,70 A18,18 0 0 1 94,88 L26,88 A18,18 0 0 1 8,70 L8,34 A18,18 0 0 1 26,16 Z M50,37 L50,67 L76,52 Z" />
+        <path android:fillColor="@color/accent" android:pathData="M44,98 L76,98 A4,4 0 0 1 76,106 L44,106 A4,4 0 0 1 44,98 Z" />
+    </group>
+</vector>

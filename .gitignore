@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.DS_Store
+
+# TV App (Android / Gradle): local SDK path, caches and build outputs
+local.properties
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+*.apk
+
+# Secrets and local tool state: never committed
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+.claude/

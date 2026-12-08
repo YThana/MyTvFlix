@@ -1,0 +1,2 @@
+# gitleaks findings checked by hand and allowed. Each is a made-up value in a test, not a real secret.
+289ac03fc35a388f3474dde0c732c6a0280ad679:server/test/settings.test.ts:generic-api-key:237

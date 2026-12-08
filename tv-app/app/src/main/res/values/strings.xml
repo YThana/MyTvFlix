@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyTvFlix</string>
+    <string name="player_start_over">Start over</string>
+    <string name="player_episodes">Episodes</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_audio">Audio</string>
+</resources>

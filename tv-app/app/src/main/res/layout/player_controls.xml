@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media3's default controller layout (media3-ui 1.11.1, exo_player_control_view.xml), with
+     its own CC and settings buttons replaced by the TV App's Start over, Subtitles and Audio buttons,
+     so track choices go through PlayerViewModel (which remembers the subtitle choice). -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <View android:id="@id/exo_controls_background"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:background="@color/exo_black_opacity_60"/>
+
+  <FrameLayout android:id="@id/exo_bottom_bar"
+      android:layout_width="match_parent"
+      android:layout_height="@dimen/exo_styled_bottom_bar_height"
+      android:layout_marginTop="@dimen/exo_styled_bottom_bar_margin_top"
+      android:layout_gravity="bottom"
+      android:background="@color/exo_bottom_bar_background"
+      android:layoutDirection="ltr">
+
+    <LinearLayout android:id="@id/exo_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/exo_styled_bottom_bar_time_padding"
+        android:paddingEnd="@dimen/exo_styled_bottom_bar_time_padding"
+        android:layout_gravity="center_vertical|start"
+        android:layoutDirection="ltr"
+        android:importantForAccessibility="noHideDescendants">
+
+      <TextView android:id="@id/exo_position"
+          style="@style/ExoStyledControls.TimeText.Position"
+          android:fontFamily="@font/inter_medium"/>
+
+      <TextView
+          style="@style/ExoStyledControls.TimeText.Separator"
+          android:fontFamily="@font/inter_medium"/>
+
+      <TextView android:id="@id/exo_duration"
+          style="@style/ExoStyledControls.TimeText.Duration"
+          android:fontFamily="@font/inter_medium"/>
+
+    </LinearLayout>
+
+    <LinearLayout android:id="@id/exo_basic_controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical|end"
+        android:gravity="center_vertical"
+        android:layoutDirection="ltr">
+
+      <Button android:id="@+id/player_start_over"
+          style="@style/PlayerMenuButton"
+          android:text="@string/player_start_over"/>
+
+      <!-- Shown only while an Episode plays. -->
+      <Button android:id="@+id/player_episodes"
+          style="@style/PlayerMenuButton"
+          android:visibility="gone"
+          android:text="@string/player_episodes"/>
+
+      <Button android:id="@+id/player_subtitles"
+          style="@style/PlayerMenuButton"
+          android:text="@string/player_subtitles"/>
+
+      <Button android:id="@+id/player_audio"
+          style="@style/PlayerMenuButton"
+          android:text="@string/player_audio"/>
+
+    </LinearLayout>
+
+  </FrameLayout>
+
+  <View android:id="@id/exo_progress_placeholder"
+      android:layout_width="match_parent"
+      android:layout_height="@dimen/exo_styled_progress_layout_height"
+      android:layout_gravity="bottom"
+      android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom"/>
+
+  <LinearLayout
+      android:id="@id/exo_center_controls"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center"
+      android:background="@android:color/transparent"
+      android:gravity="center"
+      android:padding="@dimen/exo_styled_controls_padding"
+      android:clipToPadding="false"
+      android:layoutDirection="ltr">
+
+    <!-- Media3's rewind, play/pause and fast forward, with the amber focus ring instead of a grey circle.
+         singleLine="false" as in Media3's own layout: https://github.com/androidx/media/issues/511 -->
+    <Button android:id="@id/exo_rew_with_amount"
+        android:singleLine="false"
+        style="@style/ExoStyledControls.Button.Center.RewWithAmount"
+        android:foreground="@drawable/player_center_focus"/>
+
+    <ImageButton android:id="@id/exo_play_pause"
+        style="@style/ExoStyledControls.Button.Center.PlayPause"
+        android:background="@drawable/player_center_focus"/>
+
+    <Button android:id="@id/exo_ffwd_with_amount"
+        android:singleLine="false"
+        style="@style/ExoStyledControls.Button.Center.FfwdWithAmount"
+        android:foreground="@drawable/player_center_focus"/>
+
+  </LinearLayout>
+
+</merge>

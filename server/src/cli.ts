@@ -1,0 +1,287 @@
+// The `mytvflix` command: start, status, stop and open, with help for each. `npm start`
+// runs it from the repository; the npm package runs the bundled copy (scripts/build-cli.ts).
+import { spawn } from "node:child_process";
+import { resolve } from "node:path";
+import { isSea } from "node:sea";
+import { parseArgs } from "node:util";
+import { autostartFor, backgroundStartCommand, type AutostartState } from "./autostart.js";
+import { allRequiredPass, describeResults, realDoctorSystem, runDoctor } from "./doctor.js";
+import { describeStatus, serverState, settingsUrl, stopServer, waitUntilRunning } from "./control.js";
+import { SERVER_VERSION, DEFAULT_SETTINGS_PORT } from "./server.js";
+import { defaultDataFolder } from "./server-id.js";
+import { DEFAULT_PORT, optionsToKeep, portFrom, start, START_OPTIONS, START_USAGE } from "./start.js";
+import { openInBrowser } from "./tray.js";
+import { tvInstallFor } from "./tv-app-release.js";
+import { TvInstallError } from "./tv-install.js";
+
+const USAGE = `Usage: mytvflix [command] [options]
+
+The MyTvFlix Server streams the Movies and Series on this computer to the MyTvFlix TV App
+on a Google TV, over the home Wi-Fi.
+
+Commands:
+  start      Run the Server here (the command when none is given)
+  status     Show whether the Server is running, where the TV App finds it, and the Library
+  stop       Stop the Server running on this computer
+  open       Open the settings page, starting the Server in the background first if needed
+  autostart  Start the Server at login, or stop doing so: mytvflix autostart on|off|status
+  doctor     Check why the TV can't find or play from the Server, and how to fix it
+  tv         Install or update the TV App on the TV over the Wi-Fi: mytvflix tv pair|check|install
+  help       Show help for a command, for example: mytvflix help start
+
+Options:
+  -h, --help     Show help
+  -v, --version  Show the version`;
+
+const SETTINGS_PORT_HELP = `  --settings-port <port>  The Server's settings page port
+                          (or set MYTVFLIX_SETTINGS_PORT; default ${DEFAULT_SETTINGS_PORT})`;
+
+const STATUS_USAGE = `Usage: mytvflix status [--settings-port <port>] [--json]
+
+Shows whether the MyTvFlix Server is running on this computer, the address the TV App can
+use, and the Library. Exits with 0 when it is running, 1 when it isn't.
+
+${SETTINGS_PORT_HELP}
+  --json                  Print the Server's status as JSON`;
+
+const STOP_USAGE = `Usage: mytvflix stop [--settings-port <port>]
+
+Stops the MyTvFlix Server running on this computer (in the background, or in another
+window) and waits until it has stopped.
+
+${SETTINGS_PORT_HELP}`;
+
+const OPEN_USAGE = `Usage: mytvflix open [start options]
+
+Opens the settings page in the browser. If the Server isn't running, starts it in the
+background first (logging to server.log in its data folder), with the options given:
+see mytvflix help start.`;
+
+const AUTOSTART_USAGE = `Usage: mytvflix autostart [on|off|status] [--data-folder <path>] [--port <port>]
+                          [--settings-port <port>]
+
+Starts the MyTvFlix Server in the background whenever you log in, so the TV always finds it
+(macOS: a LaunchAgent; Windows: the same sign-in entry the installer makes; Linux: a systemd
+user service). On and off change what happens at the next login only: the Server running now
+keeps running. With no word, shows whether it is on (exit code 1 when it is set but broken).
+
+  --data-folder, --port, --settings-port   Start that Server with these (only needed when they
+                                           aren't the defaults)`;
+
+const DOCTOR_USAGE = `Usage: mytvflix doctor [--settings-port <port>] [--port <port>] [--json]
+
+Checks what stops the TV finding or playing from the Server, each with a fix: whether the
+Server runs, its ports, the home network, macOS Local Network permission, its announcement
+on the Wi-Fi, the Windows firewall and network profile, Media Folders, the TMDB key, keeping
+awake and start at login. Exits with 1 when a check that must pass fails.
+
+${SETTINGS_PORT_HELP}
+  --port <port>           The TV App port to check when the Server isn't running
+                          (or set MYTVFLIX_PORT; default ${DEFAULT_PORT})
+  --json                  Print the checks as JSON`;
+
+const TV_USAGE = `Usage: mytvflix tv pair <ip:port> <code>
+       mytvflix tv check <ip:port>
+       mytvflix tv install [<ip:port>] [--apk <file>]
+
+Installs or updates the TV App on a Google TV from this computer, over the home Wi-Fi, with
+Android's adb tool (mytvflix says how to get it when it's missing).
+
+Once per TV:
+  1. On the TV: Settings → System → About, then select "Android TV OS build" 7 times
+     ("You are now a developer").
+  2. Settings → System → Developer options → Wireless debugging: turn it on.
+  3. Select "Pair device with pairing code", then on this computer:
+     mytvflix tv pair <IP address & Port shown> <6-digit code>
+
+Then, to install or update (an update keeps the TV App's saved Server and choices):
+  mytvflix tv install <IP address & Port on the Wireless debugging screen>
+This installs the TV App of this mytvflix's version (${SERVER_VERSION}), downloaded once from the
+project's GitHub Releases and checked against the release's SHA256SUMS.
+The port changes when the TV restarts; the address used last is remembered.
+
+  pair <ip:port> <code>   Pair this computer with the TV (the pairing screen's address and code)
+  check <ip:port>         Check that the TV answers, without installing anything
+  install [<ip:port>]     Install the TV App (default: the address used last)
+  --apk <file>            Install this TV App file instead, e.g. one built with
+                          cd tv-app && ./gradlew assembleRelease
+                          (app/build/outputs/apk/release/app-release.apk)
+  --data-folder <path>    Where the address used last is kept (default ${defaultDataFolder()})`;
+
+const COMMANDS: Record<string, { usage: string; run: (args: string[]) => Promise<void> }> = {
+  start: { usage: START_USAGE, run: start },
+  status: { usage: STATUS_USAGE, run: status },
+  stop: { usage: STOP_USAGE, run: stop },
+  open: { usage: OPEN_USAGE, run: open },
+  autostart: { usage: AUTOSTART_USAGE, run: autostartCommand },
+  doctor: { usage: DOCTOR_USAGE, run: doctor },
+  tv: { usage: TV_USAGE, run: tv },
+};
+
+/** Runs the `mytvflix` command line (the arguments after the program). */
+export async function runCli(argv: string[]): Promise<void> {
+  const [first, ...rest] = argv;
+  if (first === "-v" || first === "--version") return void console.log(SERVER_VERSION);
+  if (first === "help" || first === "-h" || first === "--help") return help(rest[0]);
+
+  // No command (or only options) means start, as `npm start -- --media-folder …` always did.
+  const name = first === undefined || first.startsWith("-") ? "start" : first;
+  const args = name === first ? rest : argv;
+  const command = COMMANDS[name];
+  if (!command) return fail(`Unknown command: ${name}`, USAGE, 2);
+  if (args.includes("-h") || args.includes("--help")) return void console.log(command.usage);
+  try {
+    await command.run(args);
+  } catch (error) {
+    if ((error as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")) return fail((error as Error).message, command.usage, 2);
+    throw error;
+  }
+}
+
+function help(name: string | undefined): void {
+  if (name === undefined) return void console.log(USAGE);
+  const command = COMMANDS[name];
+  if (!command) return fail(`Unknown command: ${name}`, USAGE, 2);
+  console.log(command.usage);
+}
+
+function fail(message: string, usage: string, exitCode: number): void {
+  console.error(`${message}\n\n${usage}`);
+  process.exitCode = exitCode;
+}
+
+const PORT_OPTIONS = { "settings-port": { type: "string" } } as const;
+
+function settingsPortFrom(text: string | undefined): number {
+  return portFrom("settings-port", text ?? process.env.MYTVFLIX_SETTINGS_PORT, DEFAULT_SETTINGS_PORT);
+}
+
+async function status(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { ...PORT_OPTIONS, json: { type: "boolean" } } });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  const state = await serverState(settingsPort);
+  if (values.json) {
+    console.log(JSON.stringify(state.state === "running" ? { running: true, ...state.status } : { running: false, ...state }, null, 2));
+  } else if (state.state === "running") {
+    console.log(describeStatus(state.status, settingsPort));
+  } else if (state.state === "stopped") {
+    console.log(`The MyTvFlix Server isn't running (nothing answers on ${settingsUrl(settingsPort)}).\nStart it with: mytvflix start`);
+  } else {
+    console.log(state.detail);
+  }
+  process.exitCode = state.state === "running" ? 0 : 1;
+}
+
+async function stop(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: PORT_OPTIONS });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  const state = await serverState(settingsPort);
+  if (state.state === "stopped") return void console.log("The MyTvFlix Server isn't running.");
+  if (state.state === "other") return fail(state.detail, STOP_USAGE, 1);
+  if (await stopServer(settingsPort)) return void console.log("Stopped the MyTvFlix Server.");
+  fail(`Asked the MyTvFlix Server (process ${state.status.server.pid}) to stop, but it is still running.`, STOP_USAGE, 1);
+}
+
+async function open(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: START_OPTIONS, allowNegative: true });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  const url = settingsUrl(settingsPort);
+  const state = await serverState(settingsPort);
+  if (state.state === "other") return fail(state.detail, OPEN_USAGE, 1);
+  if (state.state === "running") {
+    openInBrowser(url);
+    return void console.log(`Opened ${url}`);
+  }
+
+  startInBackground(["start", ...args.filter((a) => a !== "--background" && a !== "--open-settings"), "--background", "--open-settings"]);
+  if (await waitUntilRunning(settingsPort, 30_000)) {
+    return void console.log(`Started the MyTvFlix Server in the background and opened ${url}`);
+  }
+  fail("The MyTvFlix Server didn't start: see server.log in its data folder (mytvflix help start).", OPEN_USAGE, 1);
+}
+
+async function doctor(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { ...PORT_OPTIONS, port: { type: "string" }, json: { type: "boolean" } } });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  const port = portFrom("port", values.port ?? process.env.MYTVFLIX_PORT, DEFAULT_PORT);
+  const results = await runDoctor(realDoctorSystem(settingsPort), { settingsPort, port });
+  console.log(values.json ? JSON.stringify(results, null, 2) : describeResults(results));
+  process.exitCode = allRequiredPass(results) ? 0 : 1;
+}
+
+async function tv(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { apk: { type: "string" }, "data-folder": { type: "string" } },
+  });
+  const [action, ...rest] = positionals;
+  const dataFolder = resolve(values["data-folder"] || process.env.MYTVFLIX_DATA_FOLDER || defaultDataFolder());
+  const installer = tvInstallFor(dataFolder, SERVER_VERSION);
+  try {
+    if (action === "pair" && rest.length === 2) return void console.log(await installer.pair(rest[0]!, rest[1]!));
+    if (action === "check" && rest.length === 1) return void console.log(await installer.check(rest[0]!));
+    if (action === "install" && rest.length <= 1) {
+      const { release } = await installer.status();
+      if (!values.apk && release && !release.downloaded) console.log(`Downloading the TV App ${release.version} from GitHub…`);
+      console.log(`Installing the TV App on the TV. This takes up to a minute…`);
+      return void console.log(await installer.install(values.apk ? resolve(values.apk) : undefined, rest[0]));
+    }
+  } catch (error) {
+    if (!(error instanceof TvInstallError)) throw error;
+    console.error(error.fix ? `${error.message}\n${error.fix}` : error.message);
+    process.exitCode = 1;
+    return;
+  }
+  fail(action ? `Say pair <ip:port> <code>, check <ip:port> or install [<ip:port>] [--apk <file>].` : "Say what to do: pair, check or install.", TV_USAGE, 2);
+}
+
+async function autostartCommand(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { "data-folder": { type: "string" }, port: { type: "string" }, "settings-port": { type: "string" } },
+  });
+  const action = positionals[0] ?? "status";
+  if (positionals.length > 1 || !["on", "off", "status"].includes(action)) {
+    return fail(`Say on, off or status, not: ${positionals.join(" ")}`, AUTOSTART_USAGE, 2);
+  }
+  const autostart = autostartFor();
+  if (action === "on") {
+    const keep = optionsToKeep(
+      resolve(values["data-folder"] || process.env.MYTVFLIX_DATA_FOLDER || defaultDataFolder()),
+      portFrom("port", values.port ?? process.env.MYTVFLIX_PORT, DEFAULT_PORT),
+      settingsPortFrom(values["settings-port"]),
+    );
+    await autostart.enable(backgroundStartCommand(keep));
+  }
+  if (action === "off") await autostart.disable();
+  const state = await autostart.status();
+  console.log(describeAutostart(state));
+  process.exitCode = state.state === "broken" ? 1 : 0;
+}
+
+export function describeAutostart(state: AutostartState): string {
+  if (state.state === "off") return "Start at login is off. Turn it on with: mytvflix autostart on";
+  if (state.state === "broken") {
+    return (
+      `Start at login is set (${state.where}), but it can't start the Server: ${state.missing} no longer exists ` +
+      "(was Node upgraded, or MyTvFlix moved?). Run mytvflix autostart on again to fix it."
+    );
+  }
+  const fromRepository = state.command.some((arg) => arg.endsWith(".ts"));
+  return [
+    "Start at login is on: the MyTvFlix Server starts in the background when you log in.",
+    `Set in: ${state.where}`,
+    ...(fromRepository ? ["It starts the Server from this copy of the repository, so keep it where it is."] : []),
+  ].join("\n");
+}
+
+/** Starts this same program again, detached, so it keeps running after this command ends. */
+function startInBackground(args: string[]): void {
+  // The packaged Server (MyTvFlix.exe) is the program itself; otherwise node runs this script,
+  // with the options node was given (tsx's loader when running from the repository).
+  const [file, before] = isSea() ? [process.execPath, []] : [process.execPath, [...process.execArgv, process.argv[1]!]];
+  const child = spawn(file, [...before, ...args], { detached: true, stdio: "ignore", windowsHide: true });
+  child.unref();
+}

@@ -1,0 +1,3 @@
+# Read video details from `ffmpeg -i`, not ffprobe
+
+The Server reads each Version's duration, picture size, audio tracks and subtitle tracks by parsing the output of `ffmpeg -i` (`server/src/probe.ts`) instead of ffprobe's JSON. Downloading ffprobe was blocked in the build environment, and the ffmpeg binary from ffmpeg-static ships with the Server anyway for frame grabs. That text output is not a stable interface and can change between ffmpeg versions, so the ffmpeg version is pinned through ffmpeg-static and all parsing stays in that one module: switching to ffprobe later only touches `probe.ts`.

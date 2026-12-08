@@ -1,0 +1,74 @@
+# Checks every pull request and every push to main: the Server's tests and type check, the npm
+# package, the TV App's unit tests and release build, and that no secret was committed.
+# The release workflow (release.yml) runs these same checks first.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24] # the oldest supported (package.json engines) and the current one
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: npm package holds the mytvflix command and nothing else
+        run: npm run check:pack
+
+  tv-app:
+    name: TV App
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tv-app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+      - name: "Release build (signed with the debug key: no keystore here)"
+        run: ./gradlew assembleRelease
+
+  secrets:
+    name: No secrets committed (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole history, not just the last commit
+      - name: Get gitleaks (checked against its published checksum)
+        env:
+          VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$VERSION"
+          curl -sSfLO "$base/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -sSfL "$base/gitleaks_${VERSION}_checksums.txt" | grep "gitleaks_${VERSION}_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+      - name: gitleaks
+        # Findings checked by hand and allowed are listed in .gitleaksignore.
+        run: ./gitleaks git --redact --no-banner .
