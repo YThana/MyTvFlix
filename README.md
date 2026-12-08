@@ -31,8 +31,6 @@ mytvflix
 
 On **Windows**, download `MyTvFlix-Setup-<version>.exe` from the [Releases page](https://github.com/YThana/MyTvFlix/releases) and run it. It needs no administrator rights. The Server then sits as an **icon by the clock** (click it to open its settings). The first time it starts, Windows asks whether MyTvFlix may use the network: tick **Private networks** and select **Allow**, and make sure your Wi-Fi is set to **Private** (Settings → Network & internet → Wi-Fi → your network → Network profile type). SmartScreen may warn that the program is unknown: **More info → Run anyway**.
 
-> Until the first release is out, there is nothing on npm or the Releases page yet: run the Server from the source instead (see [docs/development.md](docs/development.md#server)).
-
 The Server prints its settings page address, **http://localhost:8800**. That page only opens on this computer.
 
 ## 2. Add your Movies and Series
