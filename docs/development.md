@@ -21,7 +21,7 @@ npm install
 npm start
 ```
 
-`npm start -- <command>` runs the `mytvflix` command from the repository (`npm start` alone is `mytvflix start`); the [README](../README.md#the-mytvflix-command) lists the commands.
+`npm start -- <command>` runs the `mytvflix` command from the repository (`npm start` alone is `mytvflix start`); the [command reference](https://ythana.github.io/MyTvFlix/commands.html) lists them.
 
 ### Ports, settings and the data folder
 
@@ -191,7 +191,7 @@ The APK is `tv-app/app/build/outputs/apk/release/app-release.apk`: optimised, be
 
 ### Installing on the TV
 
-To install a build: `mytvflix tv install --apk tv-app/app/build/outputs/apk/release/app-release.apk` (the TV's one-time setup is in the [README](../README.md#4-install-the-tv-app)). Without `--apk`, it installs the TV App that goes with the `mytvflix` running it (the same version: Server 0.2.0, TV App 0.2.0), downloaded from the project's GitHub Releases (`MYTVFLIX_RELEASES_URL` points elsewhere, as the tests do), checked against the release's `SHA256SUMS` (a file that doesn't match is refused) and kept in the data folder's `tv-app` folder, so installing on a second TV downloads nothing.
+To install a build: `mytvflix tv install --apk tv-app/app/build/outputs/apk/release/app-release.apk` (the TV's one-time setup is on the website's [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html) page). Without `--apk`, it installs the TV App that goes with the `mytvflix` running it (the same version: Server 0.2.0, TV App 0.2.0), downloaded from the project's GitHub Releases (`MYTVFLIX_RELEASES_URL` points elsewhere, as the tests do), checked against the release's `SHA256SUMS` (a file that doesn't match is refused) and kept in the data folder's `tv-app` folder, so installing on a second TV downloads nothing.
 
 It connects, installs (`adb install -r`, so an update keeps the TV App's saved Server and choices), compiles the TV App fully so it is smooth from its first launch, and disconnects. The address is remembered, so the next update is just `mytvflix tv install`; the port changes when the TV restarts, though, and the command then says to look it up again. `mytvflix tv check <ip:port>` only checks that the TV answers. The settings page's **Install the TV App** section does the same: the setup steps, a pairing form, and an Install button, which installs the release that goes with the Server. A TV App file of your own is installed with `mytvflix tv install --apk <file>`.
 
