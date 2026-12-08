@@ -22,6 +22,10 @@ No pendrive, no copying, no account.
 
 ## What it does
 
+<img src="website/assets/screens/tv-home.jpg" alt="The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters" width="100%">
+
+<img src="website/assets/screens/tv-series.jpg" alt="A Series page on the TV: Season 1 and its Episodes with thumbnails and descriptions" width="49%"> <img src="website/assets/screens/tv-playing.jpg" alt="Playing a film on the TV, with the controls, the timeline and a subtitle line" width="49%">
+
 - 🎬 **Looks like a streaming app.** Posters, descriptions, **Continue Watching** and Series by Season, for the movies and series already on your computer.
 - ▶️ **Picks up where you stopped**, on any TV in the house. The next episode starts by itself, and **Skip intro** jumps past the opening titles.
 - 💬 **Subtitles your way.** Built into the video or a `.srt` file. Fix their timing, and choose their size and colour.
