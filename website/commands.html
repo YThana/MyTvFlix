@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The mytvflix command · MyTvFlix</title>
+<meta name="description" content="Every mytvflix command: start, status, stop, open, autostart, doctor and tv, with examples.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./">Home</a>
+    <a href="mac.html">Mac</a>
+    <a href="windows.html">Windows</a>
+    <a href="tv-app.html">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html" aria-current="page">Commands</a>
+    <a href="help.html">Help</a>
+  </nav>
+</div></header>
+
+<main>
+  <p class="eyebrow">Reference</p>
+  <h1>The <code>mytvflix</code> command</h1>
+  <p class="lead">On a Mac or Linux, the <code>mytvflix</code> command runs and looks after the Server. Install it with <code>npm install -g --allow-scripts=ffmpeg-static mytvflix</code> (see the <a href="mac.html">Mac steps</a>).</p>
+  <div class="note plain"><p><strong>On Windows</strong> the installer doesn't add this command: the tray icon and the settings page do the same things (start, settings, start at login, Doctor, Install the TV App).</p></div>
+
+  <table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><a href="#start"><code>mytvflix</code></a></td><td>Runs the Server here until <kbd>Ctrl</kbd> <kbd>C</kbd> or <code>mytvflix stop</code> (same as <code>mytvflix start</code>)</td></tr>
+    <tr><td><a href="#status"><code>mytvflix status</code></a></td><td>Whether the Server is running, its version, the TV App address, the settings page and the Library counts</td></tr>
+    <tr><td><a href="#stop"><code>mytvflix stop</code></a></td><td>Stops the Server, wherever it was started</td></tr>
+    <tr><td><a href="#open"><code>mytvflix open</code></a></td><td>Opens the settings page, starting the Server in the background first if needed</td></tr>
+    <tr><td><a href="#autostart"><code>mytvflix autostart on|off|status</code></a></td><td>Starts the Server at every login, or stops doing so</td></tr>
+    <tr><td><a href="#doctor"><code>mytvflix doctor</code></a></td><td>Checks what stops the TV finding or playing from the Server, each with a fix</td></tr>
+    <tr><td><a href="#tv"><code>mytvflix tv pair|check|install</code></a></td><td>Installs or updates the TV App on the TV over the Wi-Fi</td></tr>
+    <tr><td><code>mytvflix help [command]</code></td><td>Help for each command, with all its options. <code>mytvflix --version</code> prints the version.</td></tr>
+  </table>
+
+  <h2 id="start">mytvflix start</h2>
+  <p>Runs the Server in this window. Leave the window open while you watch, or use <a href="#autostart">start at login</a> so it runs in the background instead.</p>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix
+MyTvFlix Server is running.
+Settings: http://localhost:8800 (opens only on this computer)
+Announced on the home Wi-Fi as "Living-room-Mac" (_mytvflix._tcp), so the TV App finds it by itself.
+Media Folder: /Users/you/Movies
+Library scan finished. Watching the Media Folders for changes.
+TV App address: http://192.168.1.8:8801</pre></div>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td><code>--media-folder &lt;path&gt;</code></td><td>Adds a Media Folder (saved in the settings). Repeat it for several.</td></tr>
+    <tr><td><code>--port &lt;port&gt;</code></td><td>Port for the TV App (default 8801)</td></tr>
+    <tr><td><code>--settings-port &lt;port&gt;</code></td><td>Port of the settings page, on this computer only (default 8800)</td></tr>
+    <tr><td><code>--data-folder &lt;path&gt;</code></td><td>Where the Server keeps its settings, Library and pictures</td></tr>
+    <tr><td><code>--background</code></td><td>Runs with no window, logging to <code>server.log</code> in the data folder</td></tr>
+    <tr><td><code>--open-settings</code></td><td>Opens the settings page once started</td></tr>
+    <tr><td><code>--no-keep-awake</code></td><td>Lets the computer sleep while the TV plays</td></tr>
+  </table>
+  <p class="muted">The TMDB key is best pasted on the settings page: it is never printed or logged.</p>
+
+  <h2 id="status">mytvflix status</h2>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix status
+MyTvFlix Server 0.1.0 is running as "Living-room-Mac" (process 8601).
+TV App address: http://192.168.1.8:8801
+Settings: http://localhost:8800 (opens only on this computer)
+Library: 6 Movies, 1 Series, 3 Episodes</pre></div>
+  <p><code>--json</code> prints the same as JSON.</p>
+
+  <h2 id="stop">mytvflix stop</h2>
+  <p>Stops the Server running on this computer, whether it runs in the background or in another window, and waits until it has stopped.</p>
+
+  <h2 id="open">mytvflix open</h2>
+  <p>Opens <a href="http://localhost:8800">http://localhost:8800</a> in the browser. If the Server isn't running, it starts it in the background first.</p>
+
+  <h2 id="autostart">mytvflix autostart</h2>
+  <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
+  <p>Starts the Server in the background whenever you log in, so the TV always finds it. On a Mac this is a LaunchAgent; on Linux, a systemd user service. <code>off</code> stops doing so, and <code>status</code> shows whether it is on. On and off change what happens at the next login only: the Server running now keeps running.</p>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix autostart status
+Start at login is off. Turn it on with: mytvflix autostart on</pre></div>
+
+  <h2 id="doctor">mytvflix doctor</h2>
+  <p>Checks what usually stops the TV finding or playing from the Server, and says how to fix each. The settings page has the same checks under <strong>Doctor</strong>.</p>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix doctor
+<span class="ok">✓</span> Server: MyTvFlix Server 0.1.0 is running as "Living-room-Mac" (process 8601).
+<span class="ok">✓</span> Home network: On the home network as 192.168.1.8. The TV must be on the same network.
+<span class="ok">✓</span> Local Network permission: This app may use the local network.
+<span class="ok">✓</span> Found on the Wi-Fi: Announced as "Living-room-Mac" (http://192.168.1.8:8801): the TV App finds it by itself.
+<span class="ok">✓</span> Media Folders: 2 Media Folders, all readable.
+<span class="warn">!</span> TMDB key: No TMDB key: Titles show a picture from the video instead of a poster.
+    Fix: Paste a free key from themoviedb.org (Settings → API) on the settings page.
+<span class="ok">✓</span> Only approved TVs: Off: any device on this Wi-Fi can watch.
+<span class="ok">✓</span> Keep awake: This computer stays awake while the TV plays.
+<span class="warn">!</span> Start at login: Off: after a restart, the Server must be started by hand.
+    Fix: mytvflix autostart on</pre></div>
+  <p>It exits with code 1 when a check that must pass fails. <code>--json</code> prints the checks as JSON.</p>
+
+  <h2 id="tv">mytvflix tv</h2>
+  <p>Installs or updates the TV App on a Google TV, over the Wi-Fi, with Android's <code>adb</code> tool. The <a href="tv-app.html">TV App page</a> has the steps on the TV.</p>
+  <table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>mytvflix tv pair &lt;ip:port&gt; &lt;code&gt;</code></td><td>Pairs this computer with the TV: the pairing screen's address and 6-digit code. Once per TV.</td></tr>
+    <tr><td><code>mytvflix tv check &lt;ip:port&gt;</code></td><td>Checks that the TV answers, without installing anything</td></tr>
+    <tr><td><code>mytvflix tv install [&lt;ip:port&gt;]</code></td><td>Installs the TV App of the same version as this Server, from GitHub Releases, checked against its checksums. With no address, uses the one from last time.</td></tr>
+    <tr><td><code>mytvflix tv install &lt;ip:port&gt; --apk &lt;file&gt;</code></td><td>Installs this TV App file instead, such as one you built yourself</td></tr>
+  </table>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix tv install 192.168.1.20:41235
+Downloading the TV App 0.1.0 from GitHub…
+Installing the TV App on the TV. This takes up to a minute…
+Installed the TV App on the TV. Open MyTvFlix from the TV's apps.</pre></div>
+
+  <h2>Where things are kept</h2>
+  <table>
+    <tr><th>Computer</th><th>Data folder</th></tr>
+    <tr><td>Mac</td><td><code>~/Library/Application Support/MyTvFlix</code></td></tr>
+    <tr><td>Windows</td><td><code>%APPDATA%\MyTvFlix</code></td></tr>
+    <tr><td>Linux</td><td><code>~/.local/share/mytvflix</code></td></tr>
+  </table>
+  <p>It holds the settings, the Library database (<code>library.db</code>), the downloaded pictures and, when the Server runs in the background, <code>server.log</code>.</p>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

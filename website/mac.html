@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up on a Mac (or Linux) · MyTvFlix</title>
+<meta name="description" content="Step by step: start the MyTvFlix Server on a Mac or Linux computer and add your movies and series.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./">Home</a>
+    <a href="mac.html" aria-current="page">Mac</a>
+    <a href="windows.html">Windows</a>
+    <a href="tv-app.html">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html">Commands</a>
+    <a href="help.html">Help</a>
+  </nav>
+</div></header>
+
+<main>
+  <p class="eyebrow">Setup · Mac and Linux</p>
+  <h1>Set up MyTvFlix on a Mac</h1>
+  <p class="lead">The Server runs on the Mac that has your videos. These steps take about 10 minutes; then you <a href="tv-app.html">install the TV App</a>.</p>
+
+  <div class="note plain"><p><strong>Linux?</strong> The same steps work. Install Node.js with your package manager (or from nodejs.org), and use your file manager's path for the folders. Start at login uses a systemd user service.</p></div>
+
+  <ol class="steps">
+    <li>
+      <h3>Install Node.js</h3>
+      <p>The Server runs on <strong>Node.js 22.13 or newer</strong>. Download the <strong>LTS</strong> installer from <a href="https://nodejs.org">nodejs.org</a> and open it, or, if you use Homebrew:</p>
+      <div class="code"><pre><code>brew install node</code></pre></div>
+      <p>To check it, open <strong>Terminal</strong> (press <kbd>⌘</kbd> <kbd>Space</kbd>, type <em>Terminal</em>, press <kbd>Return</kbd>) and run:</p>
+      <div class="code"><pre><code>node --version</code></pre></div>
+      <p>It should print <code>v22.13.0</code> or higher (for example <code>v24.11.1</code>).</p>
+    </li>
+
+    <li>
+      <h3>Install and start the Server</h3>
+      <p>In Terminal, install the <code>mytvflix</code> command once:</p>
+      <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix</code></pre></div>
+      <p>Then start the Server:</p>
+      <div class="code"><pre><code>mytvflix</code></pre></div>
+      <p class="muted"><code>--allow-scripts=ffmpeg-static</code> lets npm download ffmpeg, which the Server uses to read your videos and take pictures from them. It never converts anything.</p>
+      <div class="code terminal"><p class="terminal-title">Terminal</p><pre><span class="prompt">$ </span>mytvflix
+MyTvFlix Server is running.
+Settings: http://localhost:8800 (opens only on this computer)
+No Media Folders yet: open http://localhost:8800 in this computer's browser to add one.
+Announced on the home Wi-Fi as "Living-room-Mac" (_mytvflix._tcp), so the TV App finds it by itself.
+TV App address: http://192.168.1.8:8801</pre></div>
+      <div class="note"><p><strong>"Allow Terminal to find devices on local networks?"</strong> If your Mac asks this, select <strong>Allow</strong>. Without it, the TV can't find the Server. You can change it later in System Settings → Privacy &amp; Security → Local Network.</p></div>
+      <p class="muted">Just want to try it first? <code>npx --allow-scripts=ffmpeg-static mytvflix</code> runs it without installing. Install it as above to keep using it, so that start at login (step 5) keeps working.</p>
+    </li>
+
+    <li>
+      <h3>Add your Movies and Series folders</h3>
+      <p>Open <a href="http://localhost:8800"><strong>http://localhost:8800</strong></a> in the Mac's browser (or run <code>mytvflix open</code>). Under <strong>Media Folders</strong>, paste the full path of each folder with videos and select <strong>Add folder</strong>.</p>
+      <p><strong>To copy a folder's path:</strong> in Finder, select the folder, hold <kbd>Option</kbd> and right-click it, then choose <strong>Copy "…" as Pathname</strong>. It looks like <code>/Users/you/Movies</code>.</p>
+      <figure><img src="assets/screens/settings-folders.png" alt="Media Folders on the settings page: two folders listed with Remove buttons, and a box to paste a new path with an Add folder button" width="1760" height="641" loading="lazy"><figcaption>Subfolders are included. Videos you copy in later show up on the TV by themselves within about 15 seconds.</figcaption></figure>
+      <p>MyTvFlix works out what each file is from its name, so messy names are fine. They work best like this:</p>
+      <table>
+        <tr><th>What</th><th>Name it like</th></tr>
+        <tr><td>Movies</td><td><code>Black Gold (2026).mkv</code>: the title and the year</td></tr>
+        <tr><td>Series</td><td><code>Malcolm in the Middle S01E02.mkv</code> (or <code>1x02</code>), or folders like <code>Malcolm in the Middle/Season 1/</code></td></tr>
+        <tr><td>Subtitles</td><td><code>Black Gold (2026).srt</code> next to the video, or <code>Black Gold (2026).en.srt</code> to say its language. Subtitles inside the video work too.</td></tr>
+      </table>
+    </li>
+
+    <li>
+      <h3>Add a free TMDB key, for posters</h3>
+      <p>Optional, but worth it: it brings posters, descriptions and episode names.</p>
+      <ol>
+        <li>Make a free account at <a href="https://www.themoviedb.org/signup">themoviedb.org</a>.</li>
+        <li>Open your profile → <strong>Settings</strong> → <strong>API</strong>, and ask for a key (choose <em>Developer</em>, personal use).</li>
+        <li>Copy the <strong>API Key</strong> (or the API Read Access Token: either works).</li>
+        <li>On the settings page, paste it under <strong>TMDB key</strong> and select <strong>Save key</strong>.</li>
+      </ol>
+      <figure><img src="assets/screens/settings-tmdb.png" alt="The TMDB key section: a box to paste the key and a Save key button" width="1760" height="474" loading="lazy"></figure>
+      <p class="muted">Without a key everything still works, with a picture from each video instead of a poster. The key stays on your computer; the page only ever shows its last 4 characters.</p>
+      <p>Then check <strong>Library status</strong>: it counts your Movies and Series, and lists files that couldn't be read or found no match. Renaming a file fixes most.</p>
+      <figure><img src="assets/screens/settings-status.png" alt="Library status: Up to date, with the counts of Movies, Series, Episodes and Titles without a Match" width="1760" height="459" loading="lazy"></figure>
+    </li>
+
+    <li>
+      <h3>Start it at login</h3>
+      <p>So the TV always finds the Server, tick <strong>Start MyTvFlix when I log in</strong> on the settings page, or run:</p>
+      <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
+      <p>The Server then starts in the background whenever you log in to this Mac. You can close Terminal.</p>
+      <figure><img src="assets/screens/settings-login.png" alt="Start at login and Keep awake on the settings page, both ticked" width="1760" height="1024" loading="lazy"><figcaption><strong>Keep awake</strong> stops the Mac sleeping by itself while the TV plays. A closed MacBook still sleeps unless it is plugged in with a display connected, so keep the lid open.</figcaption></figure>
+    </li>
+
+    <li>
+      <h3>Install the TV App</h3>
+      <p>The Server is ready. Now put the TV App on the TV, from this Mac, over the Wi-Fi.</p>
+      <p><a class="button" href="tv-app.html">Install the TV App →</a></p>
+    </li>
+  </ol>
+
+  <h2>Updating</h2>
+  <p>To update the Server, run the install command again, then restart it:</p>
+  <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix
+mytvflix stop
+mytvflix open</code></pre></div>
+  <p>Then update the TV App too, with <code>mytvflix tv install</code> (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
+
+  <h2>Where things are kept</h2>
+  <p>The Server keeps its settings, Library and pictures in <code>~/Library/Application Support/MyTvFlix</code> (on Linux, <code>~/.local/share/mytvflix</code>). Your videos are never changed or moved.</p>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

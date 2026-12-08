@@ -4,7 +4,9 @@ Watch the movies and series stored on your computer on a Google TV, over the hom
 
 A small **Server** runs on the computer that has the videos (Mac, Windows or Linux). The **TV App** on the Google TV finds it on the Wi-Fi by itself and shows your **Library** like a streaming service: posters, Continue Watching, Series by Season, subtitles, and playback that picks up where you stopped. Nothing is converted or uploaded anywhere; the videos stay where they are.
 
-![The Server's settings page: Media Folders, the TMDB key and the Library status](docs/assets/dashboard.png)
+**📖 Step-by-step guide with screenshots, for Mac and Windows: [ythana.github.io/MyTvFlix](https://ythana.github.io/MyTvFlix/)**
+
+<img src="docs/assets/dashboard.png" alt="The Server's settings page: the Server, TVs, Media Folders, the TMDB key and the Library status" width="560">
 
 ## What you need
 
@@ -27,7 +29,7 @@ npm install -g --allow-scripts=ffmpeg-static mytvflix
 mytvflix
 ```
 
-`--allow-scripts=ffmpeg-static` lets npm download ffmpeg, which the Server uses to read videos and take pictures from them; it never converts anything.
+`--allow-scripts=ffmpeg-static` lets npm download ffmpeg, which the Server uses to read videos and take pictures from them; it never converts anything. If the Mac asks whether Terminal may find devices on your local network, select **Allow**: without it the TV can't find the Server.
 
 On **Windows**, download `MyTvFlix-Setup-<version>.exe` from the [Releases page](https://github.com/YThana/MyTvFlix/releases) and run it. It needs no administrator rights. The Server then sits as an **icon by the clock** (click it to open its settings). The first time it starts, Windows asks whether MyTvFlix may use the network: tick **Private networks** and select **Allow**, and make sure your Wi-Fi is set to **Private** (Settings → Network & internet → Wi-Fi → your network → Network profile type). SmartScreen may warn that the program is unknown: **More info → Run anyway**.
 
@@ -50,7 +52,7 @@ The **Library status** on the settings page lists files that couldn't be read or
 
 ## 3. Start at login
 
-So the TV always finds the Server, tick **Start MyTvFlix when I log in** on the settings page (or run `mytvflix autostart on`). The Server then starts in the background whenever you log in to this computer. The Windows installer turns this on for you.
+So the TV always finds the Server, tick **Start MyTvFlix when I log in** on the settings page (or run `mytvflix autostart on`). The Server then starts in the background whenever you log in to this computer. The Windows installer turns this on for you. On a Mac or Linux, use the installed `mytvflix` command (`npm install -g`) for this rather than `npx`, whose copy npm may clean away.
 
 ## 4. Install the TV App
 

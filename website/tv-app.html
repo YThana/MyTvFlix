@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the TV App · MyTvFlix</title>
+<meta name="description" content="Step by step: install the MyTvFlix TV App on a Google TV from your computer, over the Wi-Fi.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./">Home</a>
+    <a href="mac.html">Mac</a>
+    <a href="windows.html">Windows</a>
+    <a href="tv-app.html" aria-current="page">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html">Commands</a>
+    <a href="help.html">Help</a>
+  </nav>
+</div></header>
+
+<main>
+  <p class="eyebrow">Setup · Google TV</p>
+  <h1>Install the TV App</h1>
+  <p class="lead">The TV App isn't on the Play Store: you install it from your computer, over the Wi-Fi. The first time takes about 5 minutes; updates take one click.</p>
+
+  <div class="note plain"><p><strong>Before you start:</strong> the Server is running on your computer (<a href="mac.html">Mac</a> or <a href="windows.html">Windows</a> steps), and the TV and the computer are on the <strong>same Wi-Fi</strong>.</p></div>
+
+  <h2>On the TV, once</h2>
+  <ol class="steps">
+    <li>
+      <h3>Turn on Developer options</h3>
+      <p>With the remote: <strong>Settings → System → About</strong>, then select <strong>Android TV OS build</strong> 7 times, until the TV says <em>"You are now a developer"</em>.</p>
+    </li>
+    <li>
+      <h3>Turn on Wireless debugging</h3>
+      <p><strong>Settings → System → Developer options → Wireless debugging</strong>: turn it on. The screen shows the TV's <strong>IP address &amp; Port</strong>, for example <code>192.168.1.20:41235</code>. Keep this screen open.</p>
+      <p class="muted">Older TVs without Wireless debugging have <strong>Network debugging</strong> (or <strong>USB debugging</strong>) instead: turn it on and use the TV's IP address with port <code>5555</code>, such as <code>192.168.1.20:5555</code>, in step 5. The first time, select <strong>Allow</strong> on the TV. Skip step 4.</p>
+    </li>
+  </ol>
+
+  <h2>On the computer</h2>
+  <ol class="steps" style="counter-reset: step 2">
+    <li>
+      <h3>Get Android's adb tool</h3>
+      <p>MyTvFlix uses Android's free <code>adb</code> tool to talk to the TV. If it is missing, MyTvFlix says so. To install it:</p>
+      <table>
+        <tr><th>Computer</th><th>Run</th></tr>
+        <tr><td>Mac</td><td><code>brew install --cask android-platform-tools</code></td></tr>
+        <tr><td>Windows</td><td><code>winget install Google.PlatformTools</code> in Terminal or PowerShell, then restart MyTvFlix (tray icon → Quit, then MyTvFlix from the Start menu)</td></tr>
+        <tr><td>Ubuntu, Debian</td><td><code>sudo apt install adb</code></td></tr>
+      </table>
+    </li>
+    <li>
+      <h3>Pair with the TV</h3>
+      <p>On the TV's Wireless debugging screen, select <strong>Pair device with pairing code</strong>. The TV shows a <em>pairing</em> IP address &amp; Port and a <strong>6-digit code</strong>.</p>
+      <p><strong>On the settings page</strong> (<a href="http://localhost:8800">http://localhost:8800</a>), under <strong>Install the TV App</strong> → <strong>First time with this TV</strong>, type both and select <strong>Pair</strong>. Or, on a Mac or Linux, in Terminal:</p>
+      <div class="code"><pre><code>mytvflix tv pair 192.168.1.20:37045 482913</code></pre></div>
+      <div class="code terminal"><pre>Paired with the TV. Now install the TV App, using the IP address &amp; Port shown on the Wireless debugging screen (not the pairing one).</pre></div>
+      <p class="muted">Pairing is once per computer and TV.</p>
+    </li>
+    <li>
+      <h3>Install</h3>
+      <p>Go back to the TV's Wireless debugging screen and use the <strong>IP address &amp; Port shown there</strong> (not the pairing one).</p>
+      <p><strong>On the settings page:</strong> type it in the box next to <strong>Install</strong> and select <strong>Install</strong>.</p>
+      <figure><img src="assets/screens/settings-install.png" alt="Install the TV App on the settings page: the First time with this TV steps with a pairing form, then a box for the TV's IP address and Port and an Install button" width="1760" height="1186" loading="lazy"></figure>
+      <p><strong>Or in Terminal</strong> (Mac and Linux):</p>
+      <div class="code"><pre><code>mytvflix tv install 192.168.1.20:41235</code></pre></div>
+      <div class="code terminal"><pre>Downloading the TV App 0.1.0 from GitHub…
+Installing the TV App on the TV. This takes up to a minute…
+Installed the TV App on the TV. Open MyTvFlix from the TV's apps.</pre></div>
+      <p>This downloads the TV App that goes with your Server (the same version) from the <a href="https://github.com/YThana/MyTvFlix/releases">Releases page</a>, checks it against the release's checksums, and installs it.</p>
+    </li>
+    <li>
+      <h3>Open MyTvFlix on the TV</h3>
+      <p>On the TV: <strong>Apps → See all → MyTvFlix</strong>. It finds the Server on the Wi-Fi and connects by itself. You may want to move it to your favourites row.</p>
+      <p><a class="button" href="watching.html">Using the TV App →</a></p>
+    </li>
+  </ol>
+
+  <h2 id="update">Updating the TV App</h2>
+  <p>After updating the Server, install the TV App again, the same way: <strong>Install</strong> on the settings page, or <code>mytvflix tv install</code>. An update keeps the TV App's saved Server and choices. With no address, the command uses the one from last time:</p>
+  <div class="code"><pre><code>mytvflix tv install</code></pre></div>
+  <p class="muted">The TV's port changes when it restarts: if the command can't reach the TV, it says so; look up the new port on the Wireless debugging screen.</p>
+
+  <h2>If the install fails</h2>
+  <table>
+    <tr><th>It says</th><th>Do this</th></tr>
+    <tr><td>The TV hasn't allowed this computer yet</td><td>On the TV, select <strong>Allow</strong> ("Allow USB debugging?", tick "Always allow from this computer"), then install again.</td></tr>
+    <tr><td>The TV App on the TV was built and signed somewhere else</td><td>You have a TV App from somewhere else (for example one you built yourself). On the TV, uninstall it once: <strong>Settings → Apps → MyTvFlix → Uninstall</strong>, then install again. Watch Progress is kept on the Server.</td></tr>
+    <tr><td>The TV doesn't have enough free space</td><td>Free some space on the TV (Settings → Apps), then install again.</td></tr>
+    <tr><td>Couldn't reach the TV at …</td><td>Check that Wireless debugging is still on and use the address it shows now (the port changes when the TV restarts). The TV and the computer must be on the same Wi-Fi.</td></tr>
+    <tr><td>The TV doesn't know this computer yet</td><td>Pair first (step 4), then install again.</td></tr>
+  </table>
+
+  <div class="note plain"><p><strong>Can I turn Wireless debugging off afterwards?</strong> Yes. The TV App keeps working. Turn it on again when you want to update the TV App.</p></div>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

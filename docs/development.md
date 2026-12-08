@@ -8,7 +8,8 @@ This is for working on MyTvFlix itself: running it from the source, how its part
 - `tv-app/`: the **TV App** (Kotlin, Jetpack Compose for TV, Media3) for Google TV.
 - [`GLOSSARY.md`](../GLOSSARY.md): the words used everywhere (Library, Title, Version, Match, Watch Progress, …), in the code too.
 - [`docs/adr/`](adr/): the main decisions and why they were made.
-- `.github/workflows/`: continuous integration and releases.
+- `website/`: the help website for users, [ythana.github.io/MyTvFlix](https://ythana.github.io/MyTvFlix/). Plain HTML and CSS with no build step: open `website/index.html` in a browser to preview it. `.github/workflows/pages.yml` publishes it to GitHub Pages when it changes on `main`. Its screenshots are in `website/assets/screens/`; take settings page screenshots from a Server with a demo Library, never your own.
+- `.github/workflows/`: continuous integration, releases and the website.
 
 ## Server
 
