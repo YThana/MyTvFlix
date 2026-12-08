@@ -7,12 +7,7 @@
 //   page from reaching it through DNS rebinding;
 // - changes must be JSON (or, to install the TV App, an Android app file), and an Origin header
 //   (sent by browsers) must be this page, which stops other web pages from posting forms to it (CSRF).
-import { createWriteStream } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { once } from "node:events";
 import type { ApprovedTvs } from "./approved-tvs.js";
 import type { Autostart } from "./autostart.js";
 import type { CheckResult } from "./doctor.js";
@@ -62,11 +57,6 @@ export type SettingsPageOptions = {
   /** Only approved TVs: the switch, the TVs asking to watch, and the TVs allowed to. */
   approvedTvs?: ApprovedTvs;
 };
-
-/** The type a TV App file is sent with, from the dashboard's Install button. */
-const APK_TYPE = /^application\/(vnd\.android\.package-archive|octet-stream)\b/i;
-/** The TV App is a few MB; anything this big is not it. */
-const MAX_APK_BYTES = 300 * 1024 * 1024;
 
 export type StartAtLogin = { autostart: Autostart; command: string[] };
 
@@ -152,27 +142,14 @@ export function settingsPage(
       const [status, answer] = await askTv(() => tvInstall.pair(String(body?.address ?? ""), String(body?.code ?? "")));
       return sendJson(res, status, answer);
     }
-    // Install with no file: JSON { address }, and the TV App of this Server's version from GitHub Releases.
-    if (method === "POST" && path === "/api/tv/install" && tvInstall && isSameOriginJson(req, port())) {
+    // Installs the TV App of this Server's version, from GitHub Releases. (A TV App file of your own:
+    // mytvflix tv install --apk <file>.)
+    if (method === "POST" && path === "/api/tv/install" && tvInstall) {
+      if (!isSameOriginJson(req, port())) {
+        return sendJson(res, 403, { error: "Changes must come from the settings page itself." });
+      }
       const body = await readJson(req);
       return sendJson(res, ...(await askTv(() => tvInstall.install(undefined, String(body?.address ?? "")))));
-    }
-    if (method === "POST" && path === "/api/tv/install" && tvInstall) {
-      if (!isSameOrigin(req, port(), APK_TYPE)) {
-        return sendJson(res, 403, { error: "The TV App file must come from the settings page itself." });
-      }
-      // The uploaded copy is deleted before answering.
-      const folder = await mkdtemp(join(tmpdir(), "mytvflix-tv-app-"));
-      let reply: [number, unknown];
-      try {
-        const file = join(folder, "MyTvFlix.apk");
-        reply = (await saveUpload(req, file, MAX_APK_BYTES))
-          ? await askTv(() => tvInstall.install(file, url.searchParams.get("address") ?? undefined))
-          : [413, { error: "That file is far too big to be the TV App." }];
-      } finally {
-        await rm(folder, { recursive: true, force: true });
-      }
-      return sendJson(res, ...reply);
     }
     if (method === "POST" && path === "/api/quit" && onQuit) {
       if (!isSameOriginJson(req, port())) {
@@ -241,22 +218,6 @@ async function askTv(action: () => Promise<string>): Promise<[number, unknown]> 
   } catch (error) {
     if (!(error instanceof TvInstallError)) throw error;
     return [400, { error: error.fix ? `${error.message} ${error.fix}` : error.message }];
-  }
-}
-
-/** Writes the request body to [file]; false (and stops) once it is over [maxBytes]. */
-async function saveUpload(req: IncomingMessage, file: string, maxBytes: number): Promise<boolean> {
-  const out = createWriteStream(file);
-  let size = 0;
-  try {
-    for await (const chunk of req) {
-      size += (chunk as Buffer).length;
-      if (size > maxBytes) return false;
-      if (!out.write(chunk)) await once(out, "drain");
-    }
-    return true;
-  } finally {
-    await new Promise<void>((resolve) => out.end(resolve));
   }
 }
 
@@ -432,10 +393,8 @@ const PAGE = `<!DOCTYPE html>
 <p class="done" id="pair-message" role="status"></p>
 </details>
 <p>Then enter the <b>IP address &amp; Port</b> shown on the TV's Wireless debugging screen (not the pairing one: it changes when the TV restarts), and select Install.</p>
-<p class="muted" id="release-note">With no file picked, this installs the TV App that goes with this Server, from the project's GitHub Releases. To install a TV App you built, pick its file (.apk).</p>
 <form id="tv-install">
   <input type="text" id="install-address" placeholder="IP address &amp; Port, e.g. 192.168.1.20:41235" aria-label="TV address" autocomplete="off">
-  <input type="file" id="apk" accept=".apk" aria-label="TV App file">
   <button type="submit" id="install-button">Install</button>
 </form>
 <p class="done" id="install-message" role="status"></p>
@@ -693,11 +652,6 @@ async function showTvInstall() {
     $("tv-install-forms").hidden = !state.adb;
     if (state.lastAddress && !$("install-address").value) $("install-address").value = state.lastAddress;
     releaseDownloaded = !!state.release?.downloaded;
-    if (state.release) {
-      $("release-note").textContent = "With no file picked, this installs the TV App " + state.release.version +
-        ", which goes with this Server" + (state.release.downloaded ? " (downloaded already)" : ", from the project's GitHub Releases") +
-        ". To install a TV App you built, pick its file (.apk).";
-    }
   } catch (error) { /* the Server is stopping */ }
 }
 
@@ -714,27 +668,12 @@ $("tv-pair").onsubmit = async (event) => {
 
 $("tv-install").onsubmit = async (event) => {
   event.preventDefault();
-  const file = $("apk").files[0];
   $("install-button").disabled = true;
-  say("install-message", true, file || releaseDownloaded
+  say("install-message", true, releaseDownloaded
     ? "Installing the TV App on the TV. This takes up to a minute…"
     : "Downloading the TV App from GitHub, then installing it on the TV. This takes a minute or two…");
   try {
-    const address = $("install-address").value;
-    const response = file
-      ? await fetch("/api/tv/install?address=" + encodeURIComponent(address), {
-          method: "POST",
-          headers: { "Content-Type": "application/vnd.android.package-archive" },
-          body: file,
-        })
-      : await fetch("/api/tv/install", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address }),
-        });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Something went wrong (" + response.status + ").");
-    say("install-message", true, data.message);
+    say("install-message", true, (await call("POST", "/api/tv/install", { address: $("install-address").value })).message);
   } catch (error) { say("install-message", false, error.message); }
   finally { $("install-button").disabled = false; showTvInstall(); }
 };

@@ -1,6 +1,6 @@
 // Ticket #31: installing the TV App on the TV over the Wi-Fi with adb (`mytvflix tv` and the
 // dashboard's "Install the TV App"), against a fake adb.
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -333,8 +333,8 @@ describe("Dashboard: Install the TV App", () => {
     server = await startTestServer(folder.path, undefined, { tvInstall: installer(adbPath) });
   }
 
-  function upload(address: string, body: Buffer, headers: Record<string, string> = { "Content-Type": "application/vnd.android.package-archive" }) {
-    return fetch(`${server!.settingsUrl}/api/tv/install?address=${encodeURIComponent(address)}`, { method: "POST", headers, body: new Uint8Array(body) });
+  function install(address: string, headers: Record<string, string> = { "Content-Type": "application/json" }) {
+    return fetch(`${server!.settingsUrl}/api/tv/install`, { method: "POST", headers, body: JSON.stringify({ address }) });
   }
 
   it("says whether adb is here, and how to get it", async () => {
@@ -356,62 +356,47 @@ describe("Dashboard: Install the TV App", () => {
     expect(adb.calls).toEqual([["pair", PAIRING, "482913"]]);
   });
 
-  it("installs the uploaded file, then deletes its copy", async () => {
+  it("installs the TV App of this version from GitHub Releases, and remembers the TV", async () => {
     await start();
 
-    const response = await upload(TV, APK);
-
-    expect(response.status).toBe(200);
-    expect((await response.json()).message).toMatch(/^Installed the TV App/);
-    expect(adb.installed).toEqual(APK);
-    const copy = adb.calls.find((c) => c[2] === "install")!.at(-1)!;
-    await expect(access(copy)).rejects.toThrow();
-    expect((await (await fetch(`${server!.settingsUrl}/api/tv`)).json()).lastAddress).toBe(TV);
-  });
-
-  it("installs the TV App from GitHub Releases when no file is picked", async () => {
-    await start();
-
-    const response = await fetch(`${server!.settingsUrl}/api/tv/install`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: TV }),
-    });
+    const response = await install(TV);
 
     expect(response.status).toBe(200);
     expect((await response.json()).message).toMatch(/^Installed the TV App/);
     expect(adb.installed).toEqual(APK);
     expect(releases.requests).toHaveLength(2);
-    expect((await (await fetch(`${server!.settingsUrl}/api/tv`)).json()).release).toEqual({ version: "0.2.0", downloaded: true });
+    const state = await (await fetch(`${server!.settingsUrl}/api/tv`)).json();
+    expect(state.release).toEqual({ version: "0.2.0", downloaded: true });
+    expect(state.lastAddress).toBe(TV);
   });
 
   it("answers what went wrong, with the fix", async () => {
     await start();
     adb.replies.connect = `failed to connect to '${TV}': Connection refused`;
 
-    const response = await upload(TV, APK);
+    const response = await install(TV);
 
     expect(response.status).toBe(400);
     expect((await response.json()).error).toMatch(/^Couldn't reach the TV .* On the TV, check that Wireless debugging is on/);
   });
 
-  it("refuses a file from another site, or sent as a form", async () => {
+  it("refuses an install or pairing from another site, or sent as a form, and takes no file", async () => {
     await start();
 
-    const otherSite = await upload(TV, APK, { "Content-Type": "application/vnd.android.package-archive", Origin: "http://evil.example" });
-    const asForm = await upload(TV, APK, { "Content-Type": "text/plain" });
+    const otherSite = await install(TV, { "Content-Type": "application/json", Origin: "http://evil.example" });
+    const asForm = await install(TV, { "Content-Type": "text/plain" });
+    const aFile = await fetch(`${server!.settingsUrl}/api/tv/install?address=${encodeURIComponent(TV)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/vnd.android.package-archive" },
+      body: new Uint8Array(APK),
+    });
     const pairFromOtherSite = await fetch(`${server!.settingsUrl}/api/tv/pair`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "http://evil.example" },
       body: JSON.stringify({ address: PAIRING, code: "482913" }),
     });
-    const releaseFromOtherSite = await fetch(`${server!.settingsUrl}/api/tv/install`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "http://evil.example" },
-      body: JSON.stringify({ address: TV }),
-    });
 
-    expect([otherSite.status, asForm.status, pairFromOtherSite.status, releaseFromOtherSite.status]).toEqual([403, 403, 403, 403]);
+    expect([otherSite.status, asForm.status, aFile.status, pairFromOtherSite.status]).toEqual([403, 403, 403, 403]);
     expect(adb.calls).toEqual([]);
     expect(releases.requests).toEqual([]);
   });
