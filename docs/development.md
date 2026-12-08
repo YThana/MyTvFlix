@@ -209,7 +209,7 @@ Every pull request and every push to `main` runs `.github/workflows/ci.yml` on G
 
 ## Releasing
 
-Pushing a version tag makes a release (`.github/workflows/release.yml`): the CI checks, then the release-signed TV App, the Windows installer (built on GitHub's Windows machine), a **GitHub Release** with `MyTvFlix-<version>.apk`, `MyTvFlix-Setup-<version>.exe` and `SHA256SUMS`, and last the Server on **npm** with provenance. The version comes from the tag: `v0.2.0` makes the Server `0.2.0` and the TV App versionName `0.2.0`, versionCode `200` (major × 10000 + minor × 100 + patch). A tag such as `v0.2.0-rc.1` makes a pre-release (npm tag `next`).
+Pushing a version tag makes a release (`.github/workflows/release.yml`): the CI checks, then the release-signed TV App, the Windows installer (built on GitHub's Windows machine), a **GitHub Release** with `MyTvFlix-<version>.apk`, `MyTvFlix-Setup-<version>.exe` and `SHA256SUMS`, and last the Server on **npm** with provenance, by npm's trusted publishing (no npm token). The version comes from the tag: `v0.2.0` makes the Server `0.2.0` and the TV App versionName `0.2.0`, versionCode `200` (major × 10000 + minor × 100 + patch). A tag such as `v0.2.0-rc.1` makes a pre-release (npm tag `next`).
 
 ### Owner: one-time setup
 
@@ -228,10 +228,13 @@ Pushing a version tag makes a release (`.github/workflows/release.yml`): the CI 
    gh secret set ANDROID_KEYSTORE_PASSWORD
    gh secret set ANDROID_KEY_ALIAS          # mytvflix
    gh secret set ANDROID_KEY_PASSWORD
-   gh secret set NPM_TOKEN                  # npmjs.com → Access Tokens → a granular token that can publish mytvflix
    ```
 
-4. npm provenance needs the repository to be **public** (#24) before the first release.
+4. **Let this workflow publish to npm**, on the day of the release (trusted publishing: npm checks the run's GitHub identity, so no npm token is kept anywhere). On npmjs.com → **mytvflix** → **Settings** → **Trusted publishing** → **GitHub Actions**:
+   - Organization or user: `YThana`, Repository: `MyTvFlix`, Workflow filename: `release.yml`, Environment name: empty;
+   - allow direct publishing with **`npm publish`** (new trusted publishers allow only `npm stage publish` unless it is ticked).
+
+   npm doesn't check this when it's saved: the next release's npm job shows whether it works, and a new trusted publisher that hasn't published within 2 days must be made again. Once a release has published this way, choose **Require two-factor authentication and disallow tokens** under **Settings** → **Publishing access**, delete the old token (npmjs.com → Access Tokens) and the `NPM_TOKEN` secret (`gh secret delete NPM_TOKEN`). Provenance (and trusted publishing) needs the repository to be **public**, and `repository.url` in `server/package.json` to name it.
 5. Try it: Actions → **Release** → **Run workflow** is a dry run. It builds the three files with the version you type (and the release key, once the secrets are there), keeps them with the run as the artifact `MyTvFlix-<version>`, and publishes nothing.
 
 To build a release-signed APK on your own computer, put the same four values in `~/.gradle/gradle.properties` (`ANDROID_KEYSTORE_FILE=/Users/you/mytvflix-release.jks`, `ANDROID_KEYSTORE_PASSWORD=…`, `ANDROID_KEY_ALIAS=mytvflix`, `ANDROID_KEY_PASSWORD=…`), or set them as environment variables. Without them, `./gradlew assembleRelease` signs with the debug key as before.
