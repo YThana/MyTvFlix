@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · MyTvFlix</title>
+<meta name="description" content="When something's wrong with MyTvFlix: the TV can't find the Server, a video won't play, the computer sleeps. Plus security and questions.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./">Home</a>
+    <a href="mac.html">Mac</a>
+    <a href="windows.html">Windows</a>
+    <a href="tv-app.html">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html">Commands</a>
+    <a href="help.html" aria-current="page">Help</a>
+  </nav>
+</div></header>
+
+<main>
+  <p class="eyebrow">Help</p>
+  <h1>When something's wrong</h1>
+  <p class="lead">Start with the <strong>Doctor</strong>: it checks what usually goes wrong, and says how to fix each.</p>
+
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+    <li><a href="#doctor">Run the Doctor</a></li>
+    <li><a href="#not-found">The TV can't find the Server</a></li>
+    <li><a href="#wont-play">A video won't play</a></li>
+    <li><a href="#missing">A video is missing or wrongly named</a></li>
+    <li><a href="#sleep">The computer goes to sleep</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#questions">Questions</a></li>
+    <li><a href="#report">Report a problem</a></li>
+  </ol></nav>
+
+  <h2 id="doctor">Run the Doctor</h2>
+  <p>On the settings page (<a href="http://localhost:8800">http://localhost:8800</a>), see <strong>Doctor</strong>, or on a Mac or Linux run <code>mytvflix doctor</code>.</p>
+  <figure><img src="assets/screens/settings-doctor.png" alt="The Doctor on the settings page: a list of checks with ticks, one warning about the TMDB key with its fix, and a Check again button" width="1760" height="908" loading="lazy"></figure>
+  <p>It checks:</p>
+  <ul>
+    <li>the Server is running, and no other program has its ports;</li>
+    <li>the computer is on a home network;</li>
+    <li>on a Mac, the <strong>Local Network</strong> permission is on (System Settings → Privacy &amp; Security → Local Network);</li>
+    <li>the Server's announcement reaches the Wi-Fi, so the TV finds it by itself;</li>
+    <li>on Windows, the firewall lets it through and the Wi-Fi is set to <strong>Private</strong>;</li>
+    <li>the Media Folders can be read, there is a TMDB key, keep awake and start at login are on.</li>
+  </ul>
+
+  <h2 id="not-found">The TV can't find the Server</h2>
+  <p>The TV App shows <em>"No Servers found on the Wi-Fi."</em></p>
+  <ol>
+    <li>Check that the computer is <strong>on and awake</strong>, and the Server is running (the settings page opens, or <code>mytvflix status</code>).</li>
+    <li>Check that the TV and the computer are on the <strong>same Wi-Fi</strong>. A guest network, or a second router, keeps them apart.</li>
+    <li>Run the <a href="#doctor">Doctor</a> and fix what it shows. Most often: the Mac's <strong>Local Network</strong> permission, or, on Windows, the firewall or a Wi-Fi set to <strong>Public</strong>.</li>
+    <li>On the TV, select <strong>Try again</strong>.</li>
+  </ol>
+  <p>As a backup, <strong>Type address</strong> on the TV takes the Server's <strong>TV App address</strong> (on the settings page, or from <code>mytvflix status</code>), for example <code>192.168.1.8:8801</code>.</p>
+
+  <h2 id="wont-play">A video won't play</h2>
+  <p><strong>"This Movie can't be played on this TV"</strong>: the TV can't decode that file (some old or unusual formats). MyTvFlix plays files as they are and never converts them. Another copy of the film usually plays.</p>
+  <p>If playback stops or stutters, check the Wi-Fi: big files (4K, high bitrate) need a good signal between the TV and the router. A computer on a cable helps.</p>
+
+  <h2 id="missing">A video is missing or wrongly named</h2>
+  <ul>
+    <li>Check that its folder is under <strong>Media Folders</strong> on the settings page (subfolders are included).</li>
+    <li><strong>Library status</strong> lists <em>files that couldn't be read</em> and <em>files without a Match</em> (TMDB didn't know the name).</li>
+    <li>To fix a wrong poster or title, <strong>rename the file</strong>: <code>Title (Year).mkv</code> for a Movie, <code>Series Name S01E02.mkv</code> for an Episode. The Library updates by itself within about 15 seconds.</li>
+    <li>A file still being copied shows up once the copy has finished.</li>
+  </ul>
+
+  <h2 id="sleep">The computer goes to sleep</h2>
+  <p>While the TV plays, and for 5 minutes after, the Server keeps the computer from going to sleep by itself (<strong>Keep awake</strong> on the settings page). It can't stop a laptop sleeping when its <strong>lid is closed</strong>:</p>
+  <ul>
+    <li><strong>Mac:</strong> a closed Mac sleeps unless it is plugged in with a display connected. Keep the lid open.</li>
+    <li><strong>Windows laptop:</strong> see <a href="windows.html#awake">Keep a laptop awake</a> in the Windows steps.</li>
+  </ul>
+
+  <h2 id="security">Security</h2>
+  <p>MyTvFlix is made for a home Wi-Fi, where everyone on it is trusted.</p>
+  <ul>
+    <li><strong>Anyone on the same Wi-Fi can browse and stream from the Server</strong>, unless you turn on <a href="watching.html#approved">Only approved TVs</a>. There are no accounts or passwords. The Server only answers this computer and devices on the home network. Don't use MyTvFlix on a shared or public network, such as a dormitory, office or café Wi-Fi.</li>
+    <li><strong>Only this computer can change the settings.</strong> The settings page listens on this computer only, and refuses requests from other web sites open in the browser.</li>
+    <li><strong>Never expose the Server to the internet.</strong> Don't forward its ports on your router or put it behind a tunnel: it is not built for that.</li>
+    <li><strong>The TMDB key</strong> stays on this computer. It is never printed or logged, and the settings page only ever shows its last 4 characters.</li>
+    <li><strong>The TV App</strong> on GitHub Releases is signed with the project's release key, and <code>mytvflix tv install</code> checks it against the release's checksums before installing.</li>
+  </ul>
+  <p>To report a security problem, open a GitHub issue without the details and ask for a private contact.</p>
+
+  <h2 id="questions">Questions</h2>
+  <h3>Does it copy, upload or convert my videos?</h3>
+  <p>No. The videos stay where they are and are streamed as they are, only inside your home network.</p>
+  <h3>Does it need the internet?</h3>
+  <p>Only to fetch posters and details from TMDB (once per Title) and to download the TV App. Watching works with the internet down.</p>
+  <h3>Can several TVs watch?</h3>
+  <p>Yes. Every TV with the TV App on the same Wi-Fi finds the Server, and Continue Watching and ✓ Watched are shared between them.</p>
+  <h3>Does it work on Fire TV, Chromecast or a phone?</h3>
+  <p>The TV App is made for Google TV and Android TV, and is tested on Google TV.</p>
+  <h3>How much does it cost?</h3>
+  <p>Nothing. MyTvFlix is free and open source (MIT license). The TMDB key is free too.</p>
+
+  <h2 id="report">Report a problem</h2>
+  <p><a href="https://github.com/YThana/MyTvFlix/issues/new">Open an issue on GitHub</a> and say what you did, what you expected and what happened. The Doctor's results (<code>mytvflix doctor</code>) and your computer (Mac or Windows, and its version) help a lot. Please don't paste your TMDB key.</p>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTvFlix: your movies and series on your Google TV</title>
+<meta name="description" content="Watch the movies and series stored on your computer on a Google TV, over the home Wi-Fi. Step-by-step setup for Mac and Windows.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./" aria-current="page">Home</a>
+    <a href="mac.html">Mac</a>
+    <a href="windows.html">Windows</a>
+    <a href="tv-app.html">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html">Commands</a>
+    <a href="help.html">Help</a>
+  </nav>
+</div></header>
+
+<main class="wide">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Free and open source</p>
+      <h1>Your movies and series, on your Google TV.</h1>
+      <p class="lead">MyTvFlix plays the videos stored on your computer on the TV, over the home Wi-Fi. No pendrive, no copying, no account. It shows them like a streaming service: posters, Continue Watching, Series by Season, subtitles, and playback that picks up where you stopped.</p>
+      <div class="buttons">
+        <a class="button" href="mac.html">Set up on a Mac</a>
+        <a class="button" href="windows.html">Set up on Windows</a>
+      </div>
+      <p class="muted">Linux works too: follow the <a href="mac.html">Mac steps</a>.</p>
+    </div>
+    <div class="tv-frame">
+      <div class="placeholder"><span>TV App: Home screen<small>Screenshot coming soon</small></span></div>
+    </div>
+  </section>
+
+  <h2>How it works</h2>
+  <div class="flow">
+    <div class="card"><h3>Your computer</h3><p>The <strong>Server</strong> finds the videos in the folders you choose and brings posters from TMDB.</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="card"><h3>Home Wi-Fi</h3><p>The TV finds the Server by itself. Nothing leaves your home, and nothing is converted.</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="card"><h3>Google TV</h3><p>The <strong>TV App</strong> shows your Library and plays it, like any streaming app.</p></div>
+  </div>
+
+  <h2>Get started</h2>
+  <p>Setting up takes about 15 minutes, once. You need a <strong>Google TV</strong> (or another Android TV) and a <strong>Mac, Windows or Linux computer</strong> with your videos, on the same Wi-Fi.</p>
+  <div class="grid">
+    <a class="card" href="mac.html"><h3>1. Mac or Linux</h3><p>Start the Server with one command, then add your folders.</p><span class="go">Mac steps →</span></a>
+    <a class="card" href="windows.html"><h3>1. Windows</h3><p>Run the installer, then add your folders.</p><span class="go">Windows steps →</span></a>
+    <a class="card" href="tv-app.html"><h3>2. Install the TV App</h3><p>From the computer, over the Wi-Fi. No Play Store needed.</p><span class="go">TV App steps →</span></a>
+    <a class="card" href="watching.html"><h3>3. Watch</h3><p>Home, Search with your voice, subtitles, Skip intro and more.</p><span class="go">Using the TV App →</span></a>
+  </div>
+
+  <h2>What you get</h2>
+  <div class="grid">
+    <div class="card"><h3>Posters and details</h3><p>From TMDB, with a free key. Messy file names are fine: MyTvFlix works out what each file is.</p></div>
+    <div class="card"><h3>Continue Watching</h3><p>Stop on the TV, pick up later where you left off, on any TV in the house.</p></div>
+    <div class="card"><h3>Series by Season</h3><p>Next episode starts by itself, and <strong>Skip intro</strong> jumps past the opening titles.</p></div>
+    <div class="card"><h3>Subtitles your way</h3><p>Built-in or <code>.srt</code>, timing Earlier / Later, and a size, colour and background you choose.</p></div>
+    <div class="card"><h3>Voice search</h3><p>Select the microphone on the Search screen and say a title.</p></div>
+    <div class="card"><h3>Only approved TVs</h3><p>Optional: decide which TVs may watch, each with a 4-digit code.</p></div>
+  </div>
+
+  <h2>Screenshots</h2>
+  <div class="shots">
+    <figure><div class="tv-frame"><div class="placeholder"><span>A Series and its Seasons<small>Screenshot coming soon</small></span></div></div><figcaption>A Series page: pick a Season and an Episode.</figcaption></figure>
+    <figure><div class="tv-frame"><div class="placeholder"><span>Playing, with Skip intro<small>Screenshot coming soon</small></span></div></div><figcaption>Playback, with Skip intro during the opening titles.</figcaption></figure>
+    <figure><div class="tv-frame"><div class="placeholder"><span>Search<small>Screenshot coming soon</small></span></div></div><figcaption>Search, by typing or with your voice.</figcaption></figure>
+    <figure><div class="tv-frame"><div class="placeholder"><span>Subtitle style<small>Screenshot coming soon</small></span></div></div><figcaption>Subtitles: language, timing and style.</figcaption></figure>
+  </div>
+  <figure class="narrow">
+    <img src="assets/screens/settings-overview.png" alt="The Server's settings page: the Server's name and address, TVs, Only approved TVs, Media Folders, the TMDB key and the Library status" width="1856" height="2890" loading="lazy">
+    <figcaption>The Server's settings page, on the computer: <a href="http://localhost:8800">http://localhost:8800</a>.</figcaption>
+  </figure>
+
+  <h2>Private by design</h2>
+  <p>Your videos stay on your computer and are streamed only inside your home network. There are no accounts and no tracking, and the settings page only opens on the computer itself. Read <a href="help.html#security">Security</a> for the details.</p>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

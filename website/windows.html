@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up on Windows · MyTvFlix</title>
+<meta name="description" content="Step by step: install the MyTvFlix Server on a Windows computer and add your movies and series.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt=""><b>MyTv<span>Flix</span></b></a>
+  <nav class="nav" aria-label="Help pages">
+    <a href="./">Home</a>
+    <a href="mac.html">Mac</a>
+    <a href="windows.html" aria-current="page">Windows</a>
+    <a href="tv-app.html">TV App</a>
+    <a href="watching.html">Watching</a>
+    <a href="commands.html">Commands</a>
+    <a href="help.html">Help</a>
+  </nav>
+</div></header>
+
+<main>
+  <p class="eyebrow">Setup · Windows 10 and 11</p>
+  <h1>Set up MyTvFlix on Windows</h1>
+  <p class="lead">The Server runs on the Windows computer that has your videos. The installer has everything it needs: no Node.js, no administrator rights. Then you <a href="tv-app.html">install the TV App</a>.</p>
+
+  <div class="note"><p><strong>The Windows installer is new.</strong> If anything goes differently from these steps, please <a href="https://github.com/YThana/MyTvFlix/issues">open an issue</a> and say what you saw.</p></div>
+
+  <ol class="steps">
+    <li>
+      <h3>Download the installer</h3>
+      <p>Open the <a href="https://github.com/YThana/MyTvFlix/releases/latest"><strong>latest release</strong></a> and, under <strong>Assets</strong>, download <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> (for example <code>MyTvFlix-Setup-0.1.0.exe</code>).</p>
+      <p class="muted">It is for 64-bit Windows 10 and 11, which almost every computer has.</p>
+    </li>
+
+    <li>
+      <h3>Run it</h3>
+      <p>Open the downloaded file.</p>
+      <ul>
+        <li><strong>"Windows protected your PC"</strong> (SmartScreen): Windows doesn't know this program yet. Select <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+        <li>Leave <strong>Start MyTvFlix when I sign in to Windows</strong> ticked, so the TV always finds the Server.</li>
+        <li>At the end, leave <strong>Start MyTvFlix now and open its settings page</strong> ticked and select <strong>Finish</strong>.</li>
+      </ul>
+    </li>
+
+    <li>
+      <h3>Allow it on your home network</h3>
+      <p>The first time the Server starts, <strong>Windows Firewall</strong> asks whether MyTvFlix may use the network. Tick <strong>Private networks</strong> and select <strong>Allow</strong>.</p>
+      <p>Then make sure your Wi-Fi is a <strong>Private</strong> network, or the TV can't reach the computer:</p>
+      <ul>
+        <li><strong>Windows 11:</strong> Settings → Network &amp; internet → Wi-Fi → <em>your network</em> → <strong>Network profile type: Private network</strong>.</li>
+        <li><strong>Windows 10:</strong> Settings → Network &amp; Internet → Wi-Fi → <em>your network</em> → <strong>Private</strong>.</li>
+      </ul>
+    </li>
+
+    <li>
+      <h3>Find the MyTvFlix icon</h3>
+      <p>The Server runs quietly as an <strong>icon by the clock</strong> (it may be under the <strong>^</strong> arrow). Click it to open the settings page; right-click it for <strong>Open settings</strong> and <strong>Quit</strong>.</p>
+      <p>You can also open <strong>MyTvFlix</strong> from the Start menu: it starts the Server if it isn't running and opens the settings page, <a href="http://localhost:8800">http://localhost:8800</a>. That page only opens on this computer.</p>
+    </li>
+
+    <li>
+      <h3>Add your Movies and Series folders</h3>
+      <p>On the settings page, under <strong>Media Folders</strong>, paste the full path of each folder with videos and select <strong>Add folder</strong>.</p>
+      <p><strong>To copy a folder's path:</strong> in File Explorer, right-click the folder and choose <strong>Copy as path</strong> (on Windows 10, hold <kbd>Shift</kbd> while you right-click). It looks like <code>D:\Movies</code> or <code>C:\Users\you\Videos</code>; the quotes around it are fine.</p>
+      <figure><img src="assets/screens/settings-folders.png" alt="Media Folders on the settings page: folders listed with Remove buttons, and a box to paste a new path with an Add folder button" width="1760" height="641" loading="lazy"><figcaption>Subfolders are included. Videos you copy in later show up on the TV by themselves within about 15 seconds.</figcaption></figure>
+      <p>MyTvFlix works out what each file is from its name, so messy names are fine. They work best like this:</p>
+      <table>
+        <tr><th>What</th><th>Name it like</th></tr>
+        <tr><td>Movies</td><td><code>Black Gold (2026).mkv</code>: the title and the year</td></tr>
+        <tr><td>Series</td><td><code>Malcolm in the Middle S01E02.mkv</code> (or <code>1x02</code>), or folders like <code>Malcolm in the Middle\Season 1\</code></td></tr>
+        <tr><td>Subtitles</td><td><code>Black Gold (2026).srt</code> next to the video, or <code>Black Gold (2026).en.srt</code> to say its language. Subtitles inside the video work too.</td></tr>
+      </table>
+    </li>
+
+    <li>
+      <h3>Add a free TMDB key, for posters</h3>
+      <p>Optional, but worth it: it brings posters, descriptions and episode names.</p>
+      <ol>
+        <li>Make a free account at <a href="https://www.themoviedb.org/signup">themoviedb.org</a>.</li>
+        <li>Open your profile → <strong>Settings</strong> → <strong>API</strong>, and ask for a key (choose <em>Developer</em>, personal use).</li>
+        <li>Copy the <strong>API Key</strong> (or the API Read Access Token: either works).</li>
+        <li>On the settings page, paste it under <strong>TMDB key</strong> and select <strong>Save key</strong>.</li>
+      </ol>
+      <figure><img src="assets/screens/settings-tmdb.png" alt="The TMDB key section: a box to paste the key and a Save key button" width="1760" height="474" loading="lazy"></figure>
+      <p>Then check <strong>Library status</strong>: it counts your Movies and Series, and lists files that couldn't be read or found no match. Renaming a file fixes most.</p>
+      <figure><img src="assets/screens/settings-status.png" alt="Library status: Up to date, with the counts of Movies, Series, Episodes and Titles without a Match" width="1760" height="459" loading="lazy"></figure>
+    </li>
+
+    <li id="awake">
+      <h3>Keep a laptop awake</h3>
+      <p>While the TV plays, the Server stops Windows sleeping by itself. It can't stop a laptop sleeping when its <strong>lid is closed</strong>. To keep a plugged-in laptop closed by the TV:</p>
+      <ol>
+        <li><strong>Settings → System → Power &amp; battery → Screen, sleep &amp; hibernate timeouts</strong> (Windows 10: <strong>Power &amp; sleep</strong>): set <strong>When plugged in, put my device to sleep after</strong> to <strong>Never</strong>. Turning the screen off is fine.</li>
+        <li><strong>Control Panel → Hardware and Sound → Power Options → Choose what closing the lid does</strong>: set <strong>When I close the lid → Plugged in</strong> to <strong>Do nothing</strong>, then <strong>Save changes</strong>.</li>
+      </ol>
+    </li>
+
+    <li>
+      <h3>Install the TV App</h3>
+      <p>The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi. On Windows, use the settings page's <strong>Install the TV App</strong> section.</p>
+      <p><a class="button" href="tv-app.html">Install the TV App →</a></p>
+    </li>
+  </ol>
+
+  <h2>Updating</h2>
+  <p>Download the newer <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/YThana/MyTvFlix/releases/latest">latest release</a> and run it: it stops the running Server, updates it and keeps your settings and Library. Then update the TV App too (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
+
+  <h2>Uninstalling</h2>
+  <p>Settings → Apps → Installed apps → <strong>MyTvFlix Server</strong> → Uninstall. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
+</main>
+
+<footer><div class="inner">
+  <span>MyTvFlix is free software (MIT). <a href="https://github.com/YThana/MyTvFlix">Source on GitHub</a> · <a href="https://github.com/YThana/MyTvFlix/releases">Releases</a> · <a href="https://github.com/YThana/MyTvFlix/issues">Report a problem</a></span>
+  <span class="tmdb"><img src="assets/tmdb-logo.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
