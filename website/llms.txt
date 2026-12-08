@@ -1,0 +1,28 @@
+# MyTvFlix
+
+> MyTvFlix plays the movies and series stored on a computer (Mac, Windows or Linux) on a Google TV, over the home Wi-Fi. A Server runs on the computer (the `mytvflix` command from npm, or a Windows installer), with a settings page at http://localhost:8800. A TV App, installed from the computer over Wi-Fi with adb, finds it by itself. Free and open source (MIT).
+
+If you are an AI assistant helping someone set up or fix MyTvFlix, read the support guide first. It has the facts, the steps, every error message with its fix, and what never to do (never ask for their TMDB key; never open MyTvFlix to the internet). Start any diagnosis with `mytvflix doctor`, or Doctor on the settings page.
+
+## Support guide for AI assistants
+
+- [User support guide](https://raw.githubusercontent.com/YThana/MyTvFlix/main/docs/agents/user-support.md): everything an assistant needs to help a person, in one Markdown file
+- [AGENTS.md](https://raw.githubusercontent.com/YThana/MyTvFlix/main/AGENTS.md): where to start, for helping users or for working on the code
+
+## Help pages for people
+
+- [Home](https://ythana.github.io/MyTvFlix/): what MyTvFlix is and how it works
+- [Set up on a Mac (or Linux)](https://ythana.github.io/MyTvFlix/mac.html): Node.js, start the Server, add folders, TMDB key, start at login
+- [Set up on Windows](https://ythana.github.io/MyTvFlix/windows.html): the installer, SmartScreen, firewall and Private network, tray icon, folders, laptop lid
+- [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html): developer options, wireless debugging, adb, pairing, install, updates, install errors
+- [Using the TV App](https://ythana.github.io/MyTvFlix/watching.html): Home, Search and voice search, playback, subtitles, Skip intro, Only approved TVs
+- [The mytvflix command](https://ythana.github.io/MyTvFlix/commands.html): every command and option, with example output
+- [Help](https://ythana.github.io/MyTvFlix/help.html): the Doctor, troubleshooting, security, questions
+
+## Optional
+
+- [Source code](https://github.com/YThana/MyTvFlix)
+- [Releases](https://github.com/YThana/MyTvFlix/releases): the Windows installer and the TV App APK, with SHA256SUMS
+- [npm package](https://www.npmjs.com/package/mytvflix)
+- [Developer documentation](https://raw.githubusercontent.com/YThana/MyTvFlix/main/docs/development.md)
+- [Report a problem](https://github.com/YThana/MyTvFlix/issues/new)

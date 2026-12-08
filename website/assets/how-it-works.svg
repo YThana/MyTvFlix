@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" role="img" aria-labelledby="t d">
+  <title id="t">How MyTvFlix works</title>
+  <desc id="d">Your computer with your movies and series, the home Wi-Fi, and your Google TV showing them like a streaming app.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151a22"/><stop offset="1" stop-color="#0e1116"/></linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232a34"/><stop offset="1" stop-color="#171c24"/></linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8a33d" stop-opacity=".55"/><stop offset="1" stop-color="#7a4f17" stop-opacity=".25"/></linearGradient>
+  </defs>
+  <rect width="1200" height="460" rx="28" fill="url(#bg)"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle">
+
+    <!-- Computer -->
+    <g transform="translate(70 92)">
+      <rect x="0" y="0" width="300" height="196" rx="14" fill="#0b0e12" stroke="#2c3440" stroke-width="3"/>
+      <rect x="14" y="14" width="272" height="168" rx="6" fill="url(#screen)"/>
+      <!-- folders -->
+      <g fill="#e8a33d">
+        <path d="M40 46h34l8 9h52a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z"/>
+        <path d="M166 46h34l8 9h52a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H166a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z" opacity=".75"/>
+      </g>
+      <text x="87" y="140" font-size="17" font-weight="700" fill="#f5f5f5">Movies</text>
+      <text x="213" y="140" font-size="17" font-weight="700" fill="#f5f5f5">Series</text>
+      <rect x="34" y="156" width="232" height="10" rx="5" fill="#2c3440"/>
+      <rect x="34" y="156" width="150" height="10" rx="5" fill="#e8a33d" opacity=".8"/>
+      <path d="M-26 200h352l-18 22H-8z" fill="#2c3440"/>
+    </g>
+    <text x="220" y="364" font-size="26" font-weight="800" fill="#f5f5f5">Your computer</text>
+    <text x="220" y="396" font-size="18" fill="#a3acb8">Mac, Windows or Linux</text>
+
+    <!-- Wi-Fi -->
+    <g transform="translate(600 196)" fill="none" stroke="#e8a33d" stroke-linecap="round">
+      <path d="M-78 -6a110 110 0 0 1 156 0" stroke-width="12" opacity=".45"/>
+      <path d="M-50 22a70 70 0 0 1 100 0" stroke-width="12" opacity=".7"/>
+      <path d="M-22 50a30 30 0 0 1 44 0" stroke-width="12"/>
+      <circle cx="0" cy="74" r="9" fill="#e8a33d" stroke="none"/>
+    </g>
+    <g stroke="#e8a33d" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round" opacity=".7">
+      <path d="M396 190h96"/>
+      <path d="M708 190h96"/>
+    </g>
+    <text x="600" y="364" font-size="26" font-weight="800" fill="#f5f5f5">Home Wi-Fi</text>
+    <text x="600" y="396" font-size="18" fill="#a3acb8">nothing leaves your home</text>
+
+    <!-- TV -->
+    <g transform="translate(830 82)">
+      <rect x="0" y="0" width="300" height="190" rx="12" fill="#0b0e12" stroke="#2c3440" stroke-width="3"/>
+      <rect x="10" y="10" width="280" height="170" rx="5" fill="#0e1116"/>
+      <rect x="10" y="10" width="280" height="84" rx="5" fill="url(#hero)"/>
+      <g transform="translate(22 20) scale(.16)"><path fill="#e8a33d" fill-rule="evenodd" d="M26 16h68a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18H26A18 18 0 0 1 8 70V34a18 18 0 0 1 18-18ZM50 37v30l26-15ZM44 98h32a4 4 0 0 1 0 8H44a4 4 0 0 1 0-8Z"/></g>
+      <rect x="24" y="48" width="110" height="10" rx="5" fill="#f5f5f5"/>
+      <rect x="24" y="64" width="70" height="7" rx="3.5" fill="#a3acb8"/>
+      <rect x="24" y="78" width="38" height="10" rx="5" fill="#e8a33d"/>
+      <g fill="#2c3440">
+        <rect x="24" y="106" width="44" height="64" rx="5" fill="#e8a33d" opacity=".9"/>
+        <rect x="76" y="106" width="44" height="64" rx="5"/>
+        <rect x="128" y="106" width="44" height="64" rx="5"/>
+        <rect x="180" y="106" width="44" height="64" rx="5"/>
+        <rect x="232" y="106" width="44" height="64" rx="5"/>
+      </g>
+      <path d="M120 190h60l12 18h-84z" fill="#2c3440"/>
+      <rect x="86" y="206" width="128" height="8" rx="4" fill="#2c3440"/>
+    </g>
+    <text x="980" y="364" font-size="26" font-weight="800" fill="#f5f5f5">Google TV</text>
+    <text x="980" y="396" font-size="18" fill="#a3acb8">like a streaming app</text>
+  </g>
+</svg>
