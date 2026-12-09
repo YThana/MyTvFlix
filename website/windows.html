@@ -27,6 +27,15 @@
   <h1>Set up MyTvFlix on Windows</h1>
   <p class="lead">The Server runs on the Windows computer that has your videos. The installer has everything it needs: no Node.js, no administrator rights. Then you <a href="tv-app.html">install the TV App</a>.</p>
 
+  <ol class="journey" aria-label="Setup, in 3 parts">
+    <li><span class="here" aria-current="step"><b>1</b><span>Start the Server on this PC<small>this page</small></span></span></li>
+    <li><a href="tv-app.html"><b>2</b><span>Install the TV App<small>about 5 minutes</small></span></a></li>
+    <li><a href="watching.html"><b>3</b><span>Watch<small>on the TV</small></span></a></li>
+  </ol>
+
+  <h2 class="compact">What you need</h2>
+  <ul class="needs"><li><span>A Windows 10 or 11 computer (64-bit) with your videos</span></li><li><span>Your Google TV, on the <strong>same Wi-Fi</strong></span></li><li><span>No Node.js and no administrator rights</span></li></ul>
+
   <div class="note"><p><strong>The Windows installer is new.</strong> If anything goes differently from these steps, please <a href="https://github.com/YThana/MyTvFlix/issues">open an issue</a> and say what you saw.</p></div>
 
   <ol class="steps">
@@ -34,6 +43,7 @@
       <h3>Download the installer</h3>
       <p>Open the <a href="https://github.com/YThana/MyTvFlix/releases/latest"><strong>latest release</strong></a> and, under <strong>Assets</strong>, download <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> (for example <code>MyTvFlix-Setup-0.1.0.exe</code>).</p>
       <p class="muted">It is for 64-bit Windows 10 and 11, which almost every computer has.</p>
+      <p class="check"><span><b>Done when</b> you have <code>MyTvFlix-Setup-&lt;version&gt;.exe</code>, usually in your <strong>Downloads</strong> folder.</span></p>
     </li>
 
     <li>
@@ -44,28 +54,35 @@
         <li>Leave <strong>Start MyTvFlix when I sign in to Windows</strong> ticked, so the TV always finds the Server.</li>
         <li>At the end, leave <strong>Start MyTvFlix now and open its settings page</strong> ticked and select <strong>Finish</strong>.</li>
       </ul>
+      <figure class="illustration"><img src="assets/illustrations/win-smartscreen.svg" alt="Windows protected your PC: select More info, then Run anyway." width="720" loading="lazy"><figcaption>Only if Windows shows this: <strong>More info</strong>, then <strong>Run anyway</strong>.</figcaption></figure>
+      <p class="check"><span><b>Done when</b> the settings page opens in your browser.</span></p>
     </li>
 
     <li>
       <h3>Allow it on your home network</h3>
       <p>The first time the Server starts, <strong>Windows Firewall</strong> asks whether MyTvFlix may use the network. Tick <strong>Private networks</strong> and select <strong>Allow</strong>.</p>
+      <figure class="illustration"><img src="assets/illustrations/win-firewall.svg" alt="Windows Firewall asks about MyTvFlix: tick Private networks, then select Allow." width="720" loading="lazy"></figure>
       <p>Then make sure your Wi-Fi is a <strong>Private</strong> network, or the TV can't reach the computer:</p>
       <ul>
         <li><strong>Windows 11:</strong> Settings → Network &amp; internet → Wi-Fi → <em>your network</em> → <strong>Network profile type: Private network</strong>.</li>
         <li><strong>Windows 10:</strong> Settings → Network &amp; Internet → Wi-Fi → <em>your network</em> → <strong>Private</strong>.</li>
       </ul>
+      <p class="check"><span><b>Done when</b> your Wi-Fi shows as a <strong>Private</strong> network.</span></p>
     </li>
 
     <li>
       <h3>Find the MyTvFlix icon</h3>
       <p>The Server runs quietly as an <strong>icon by the clock</strong> (it may be under the <strong>^</strong> arrow). Click it to open the settings page; right-click it for <strong>Open settings</strong> and <strong>Quit</strong>.</p>
+      <figure class="illustration"><img src="assets/illustrations/win-tray.svg" alt="The MyTvFlix icon by the clock, under the up arrow on the taskbar. Click it for the settings page; right-click for Open settings and Quit." width="720" loading="lazy"></figure>
       <p>You can also open <strong>MyTvFlix</strong> from the Start menu: it starts the Server if it isn't running and opens the settings page, <a href="http://localhost:8800">http://localhost:8800</a>. That page only opens on this computer.</p>
+      <p class="check"><span><b>Done when</b> you can see the MyTvFlix icon by the clock.</span></p>
     </li>
 
     <li>
       <h3>Add your Movies and Series folders</h3>
       <p>On the settings page, under <strong>Media Folders</strong>, paste the full path of each folder with videos and select <strong>Add folder</strong>.</p>
       <p><strong>To copy a folder's path:</strong> in File Explorer, right-click the folder and choose <strong>Copy as path</strong> (on Windows 10, hold <kbd>Shift</kbd> while you right-click). It looks like <code>D:\Movies</code> or <code>C:\Users\you\Videos</code>; the quotes around it are fine.</p>
+      <figure class="illustration"><img src="assets/illustrations/win-copy-path.svg" alt="In File Explorer, right-click the Movies folder and choose Copy as path (on Windows 10, hold Shift while you right-click). It copies "D:\Movies"." width="720" loading="lazy"></figure>
       <figure><img src="assets/screens/settings-folders.png" alt="Media Folders on the settings page: folders listed with Remove buttons, and a box to paste a new path with an Add folder button" width="1760" height="641" loading="lazy"><figcaption>Subfolders are included. Videos you copy in later show up on the TV by themselves within about 15 seconds.</figcaption></figure>
       <p>MyTvFlix works out what each file is from its name, so messy names are fine. They work best like this:</p>
       <table>
@@ -74,10 +91,11 @@
         <tr><td>Series</td><td><code>Malcolm in the Middle S01E02.mkv</code> (or <code>1x02</code>), or folders like <code>Malcolm in the Middle\Season 1\</code></td></tr>
         <tr><td>Subtitles</td><td><code>Black Gold (2026).srt</code> next to the video, or <code>Black Gold (2026).en.srt</code> to say its language. Subtitles inside the video work too.</td></tr>
       </table>
+      <p class="check"><span><b>Done when</b> your folders are listed under <strong>Media Folders</strong> on the settings page.</span></p>
     </li>
 
     <li>
-      <h3>Add a free TMDB key, for posters</h3>
+      <h3>Add a free TMDB key, for posters <span class="tag">Optional</span></h3>
       <p>Optional, but worth it: it brings posters, descriptions and episode names.</p>
       <ol>
         <li>Make a free account at <a href="https://www.themoviedb.org/signup">themoviedb.org</a>.</li>
@@ -88,10 +106,11 @@
       <figure><img src="assets/screens/settings-tmdb.png" alt="The TMDB key section: a box to paste the key and a Save key button" width="1760" height="474" loading="lazy"></figure>
       <p>Then check <strong>Library status</strong>: it counts your Movies and Series, and lists files that couldn't be read or found no match. Renaming a file fixes most.</p>
       <figure><img src="assets/screens/settings-status.png" alt="Library status: Up to date, with the counts of Movies, Series, Episodes and Titles without a Match" width="1760" height="459" loading="lazy"></figure>
+      <p class="check"><span><b>Done when</b> <strong>Library status</strong> says <em>Up to date</em> and counts your Movies and Series.</span></p>
     </li>
 
     <li id="awake">
-      <h3>Keep a laptop awake</h3>
+      <h3>Keep a laptop awake <span class="tag">Laptops</span></h3>
       <p>While the TV plays, the Server stops Windows sleeping by itself. It can't stop a laptop sleeping when its <strong>lid is closed</strong>. To keep a plugged-in laptop closed by the TV:</p>
       <ol>
         <li><strong>Settings → System → Power &amp; battery → Screen, sleep &amp; hibernate timeouts</strong> (Windows 10: <strong>Power &amp; sleep</strong>): set <strong>When plugged in, put my device to sleep after</strong> to <strong>Never</strong>. Turning the screen off is fine.</li>
