@@ -26,46 +26,68 @@
   <section class="hero">
     <div>
       <p class="eyebrow">Free and open source</p>
-      <h1>Your movies and series, on your Google TV.</h1>
+      <h1>Your movies and series, <span class="gradient-text">on your Google&nbsp;TV.</span></h1>
       <p class="lead">MyTvFlix plays the videos stored on your computer on the TV, over the home Wi-Fi. No pendrive, no copying, no account. It shows them like a streaming service: posters, Continue Watching, Series by Season, subtitles, and playback that picks up where you stopped.</p>
       <div class="buttons">
         <a class="button" href="mac.html">Set up on a Mac</a>
-        <a class="button" href="windows.html">Set up on Windows</a>
+        <a class="button secondary" href="windows.html">Set up on Windows</a>
       </div>
       <p class="muted">Linux works too: follow the <a href="mac.html">Mac steps</a>.</p>
     </div>
-    <div class="tv-frame">
-      <img src="assets/screens/tv-home.jpg" alt="The TV App's Home screen: Pioneer One featured with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters" width="1920" height="1080" fetchpriority="high">
+    <div class="hero-visual">
+      <div class="tv-frame glow" data-tilt>
+        <img src="assets/screens/tv-home.jpg" alt="The TV App's Home screen: Pioneer One featured with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters" width="1920" height="1080" fetchpriority="high">
+      </div>
     </div>
   </section>
 
+  <div class="facts">
+    <div><b>~15 min</b><span>to set up, once</span></div>
+    <div><b>0</b><span>accounts to make</span></div>
+    <div><b>0</b><span>trackers, nothing leaves home</span></div>
+    <div><b>Free</b><span>open source, MIT</span></div>
+  </div>
+
   <h2>How it works</h2>
-  <img src="assets/how-it-works.svg" alt="Your computer with your Movies and Series folders, your home Wi-Fi, and your Google TV showing them like a streaming app" width="1200" height="460" style="margin: 16px 0 8px">
+  <img class="diagram" src="assets/how-it-works.svg" alt="Your computer with your Movies and Series folders, your home Wi-Fi, and your Google TV showing them like a streaming app" width="1200" height="460">
   <div class="flow">
     <div class="card"><h3>Your computer</h3><p>The <strong>Server</strong> finds the videos in the folders you choose and brings posters from TMDB.</p></div>
-    <div class="arrow" aria-hidden="true">→</div>
+    <div class="arrow" aria-hidden="true"><i></i></div>
     <div class="card"><h3>Home Wi-Fi</h3><p>The TV finds the Server by itself. Nothing leaves your home, and nothing is converted.</p></div>
-    <div class="arrow" aria-hidden="true">→</div>
+    <div class="arrow" aria-hidden="true"><i></i></div>
     <div class="card"><h3>Google TV</h3><p>The <strong>TV App</strong> shows your Library and plays it, like any streaming app.</p></div>
   </div>
 
   <h2>Get started</h2>
   <p>Setting up takes about 15 minutes, once. You need a <strong>Google TV</strong> (or another Android TV) and a <strong>Mac, Windows or Linux computer</strong> with your videos, on the same Wi-Fi.</p>
   <div class="grid">
-    <a class="card" href="mac.html"><h3>1. Mac or Linux</h3><p>Start the Server with one command, then add your folders.</p><span class="go">Mac steps →</span></a>
-    <a class="card" href="windows.html"><h3>1. Windows</h3><p>Run the installer, then add your folders.</p><span class="go">Windows steps →</span></a>
-    <a class="card" href="tv-app.html"><h3>2. Install the TV App</h3><p>From the computer, over the Wi-Fi. No Play Store needed.</p><span class="go">TV App steps →</span></a>
-    <a class="card" href="watching.html"><h3>3. Watch</h3><p>Home, Search with your voice, subtitles, Skip intro and more.</p><span class="go">Using the TV App →</span></a>
+    <a class="card" href="mac.html"><span class="num">1</span><h3>Mac or Linux</h3><p>Start the Server with one command, then add your folders.</p><span class="go">Mac steps</span></a>
+    <a class="card" href="windows.html"><span class="num">1</span><h3>Windows</h3><p>Run the installer, then add your folders.</p><span class="go">Windows steps</span></a>
+    <a class="card" href="tv-app.html"><span class="num">2</span><h3>Install the TV App</h3><p>From the computer, over the Wi-Fi. No Play Store needed.</p><span class="go">TV App steps</span></a>
+    <a class="card" href="watching.html"><span class="num">3</span><h3>Watch</h3><p>Home, Search with your voice, subtitles, Skip intro and more.</p><span class="go">Using the TV App</span></a>
   </div>
 
   <h2>What you get</h2>
-  <div class="grid">
-    <div class="card"><h3>Posters and details</h3><p>From TMDB, with a free key. Messy file names are fine: MyTvFlix works out what each file is.</p></div>
-    <div class="card"><h3>Continue Watching</h3><p>Stop on the TV, pick up later where you left off, on any TV in the house.</p></div>
-    <div class="card"><h3>Series by Season</h3><p>Next episode starts by itself, and <strong>Skip intro</strong> jumps past the opening titles.</p></div>
-    <div class="card"><h3>Subtitles your way</h3><p>Built-in or <code>.srt</code>, timing Earlier / Later, and a size, colour and background you choose.</p></div>
-    <div class="card"><h3>Voice search</h3><p>Select the microphone on the Search screen and say a title.</p></div>
-    <div class="card"><h3>Only approved TVs</h3><p>Optional: decide which TVs may watch, each with a 4-digit code.</p></div>
+  <div class="bento">
+    <div class="big">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M10 9l5 3-5 3z"/></svg></span>
+      <h3>Continue Watching</h3>
+      <p>Stop on the TV, pick up later where you left off, on any TV in the house.</p>
+      <div class="shot"><img src="assets/screens/tv-playing.jpg" alt="" width="1920" height="1080" loading="lazy"></div>
+    </div>
+    <div><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 16l4.5-4.5 3 3L15 11l5 5"/><circle cx="9" cy="8" r="1.5"/></svg></span><h3>Posters and details</h3><p>From TMDB, with a free key. Messy file names are fine: MyTvFlix works out what each file is.</p></div>
+    <div><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><h3>Series by Season</h3><p>Next episode starts by itself, and <strong>Skip intro</strong> jumps past the opening titles.</p><div class="demo"><span class="chip">Skip intro ›</span></div></div>
+    <div><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg></span><h3>Subtitles your way</h3><p>Built-in or <code>.srt</code>, timing Earlier / Later, and a size, colour and background you choose.</p><div class="demo"><span class="subtitle-demo">Where did you leave it?</span></div></div>
+    <div><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><h3>Voice search</h3><p>Select the microphone on the Search screen and say a title.</p><div class="demo wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="wide split">
+      <div><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 10.5V9a2 2 0 1 1 4 0v1.5M9.5 10.5h5v3h-5z"/></svg></span><h3>Only approved TVs</h3><p>Optional: decide which TVs may watch, each with a 4-digit code.</p></div>
+      <div class="pin" aria-hidden="true"><span style="--i:0">4</span><span style="--i:1">8</span><span style="--i:2">1</span><span style="--i:3">7</span></div>
+    </div>
+    <div class="wide">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+      <h3>Private by design</h3>
+      <p>Your videos stay on your computer and are streamed only inside your home network. No accounts, no tracking, and the settings page only opens on the computer itself. Read <a href="help.html#security">Security</a> for the details.</p>
+    </div>
   </div>
 
   <h2>Screenshots</h2>
@@ -80,8 +102,10 @@
     <figcaption>The Server's settings page, on the computer: <a href="http://localhost:8800">http://localhost:8800</a>.</figcaption>
   </figure>
 
-  <h2>Private by design</h2>
-  <p>Your videos stay on your computer and are streamed only inside your home network. There are no accounts and no tracking, and the settings page only opens on the computer itself. Read <a href="help.html#security">Security</a> for the details.</p>
+  <div class="buttons center">
+    <a class="button" href="mac.html">Set up on a Mac</a>
+    <a class="button secondary" href="windows.html">Set up on Windows</a>
+  </div>
 </main>
 
 <footer><div class="inner">
