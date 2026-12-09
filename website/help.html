@@ -88,7 +88,8 @@
     <li><strong>Only this computer can change the settings.</strong> The settings page listens on this computer only, and refuses requests from other web sites open in the browser.</li>
     <li><strong>Never expose the Server to the internet.</strong> Don't forward its ports on your router or put it behind a tunnel: it is not built for that.</li>
     <li><strong>The TMDB key</strong> stays on this computer. It is never printed or logged, and the settings page only ever shows its last 4 characters.</li>
-    <li><strong>The TV App</strong> on GitHub Releases is signed with the project's release key, and <code>mytvflix tv install</code> checks it against the release's checksums before installing.</li>
+    <li><strong>The TV App</strong> on GitHub Releases is signed with the project's release key, and <code>mytvflix tv install</code> checks it against the release's checksums before installing. The Windows <strong>Update</strong> checks the new installer the same way before running it.</li>
+    <li><strong>Checking for updates.</strong> Once a day, the Server asks GitHub for the number of the latest MyTvFlix version, to tell you when a newer one is out. That request is all it sends: nothing about your Library, your TVs or you. Turn it off on the settings page, under <strong>Updates</strong>. Nothing is ever installed unless you choose to update.</li>
   </ul>
   <p>To report a security problem, open a GitHub issue without the details and ask for a private contact.</p>
 
@@ -96,7 +97,7 @@
   <h3>Does it copy, upload or convert my videos?</h3>
   <p>No. The videos stay where they are and are streamed as they are, only inside your home network.</p>
   <h3>Does it need the internet?</h3>
-  <p>Only to fetch posters and details from TMDB (once per Title) and to download the TV App. Watching works with the internet down.</p>
+  <p>Only to fetch posters and details from TMDB (once per Title), to check once a day for a newer MyTvFlix, and to download updates and the TV App. Watching works with the internet down.</p>
   <h3>Can several TVs watch?</h3>
   <p>Yes. Every TV with the TV App on the same Wi-Fi finds the Server, and Continue Watching and ✓ Watched are shared between them.</p>
   <h3>Does it work on Fire TV, Chromecast or a phone?</h3>

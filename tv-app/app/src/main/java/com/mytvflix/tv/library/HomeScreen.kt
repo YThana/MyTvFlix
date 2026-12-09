@@ -100,6 +100,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
@@ -126,6 +127,7 @@ fun HomeScreen(
                     s,
                     HomePicks(viewModel::select, viewModel::play, viewModel::resume),
                     TopBarActions(onSearch, onBrowseAll, onSwitchServer),
+                    notice,
                 )
             }
         is HomeState.ServerNotFound -> Column(Modifier.fillMaxSize().padding(horizontal = ScreenEdge, vertical = 28.dp)) {
@@ -182,6 +184,17 @@ private fun HomeTopBar(actions: TopBarActions, focus: HomeFocus) {
     }
 }
 
+/** "A newer TV App is ready…": a line under the top bar while this TV App and the Server don't match. */
+@Composable
+private fun VersionNotice(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = Accent,
+        modifier = Modifier.padding(horizontal = ScreenEdge).padding(top = 10.dp),
+    )
+}
+
 // ---- Loaded Home ----
 
 /** Focus keys: the banner's buttons, and "rowId/titleId" for posters (a Title can be in several rows). */
@@ -235,7 +248,7 @@ private fun Modifier.rememberedFocus(focus: HomeFocus, key: String): Modifier {
 }
 
 @Composable
-private fun HomeContent(home: HomeState.Loaded, picks: HomePicks, topBar: TopBarActions) {
+private fun HomeContent(home: HomeState.Loaded, picks: HomePicks, topBar: TopBarActions, notice: String?) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val savedFocus = rememberSaveable { mutableStateOf<String?>(null) }
@@ -274,6 +287,7 @@ private fun HomeContent(home: HomeState.Loaded, picks: HomePicks, topBar: TopBar
                     Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } },
                 ) {
                     HomeTopBar(topBar, focus)
+                    if (notice != null) VersionNotice(notice)
                     if (home.featured != null) {
                         FeaturedBanner(home.featured, focus, picks.select, picks.play, Modifier.height(bannerHeight - 72.dp))
                     } else {

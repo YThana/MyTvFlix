@@ -385,6 +385,7 @@ describe("The Server, for the mytvflix command", () => {
       pid: process.pid,
       port: Number(new URL(server.baseUrl).port),
       program: process.execPath,
+      dataFolder: server.dataFolder,
       tvAppAddresses: [server.baseUrl],
     });
   });

@@ -1,9 +1,11 @@
-// The Server's icon by the clock on Windows, with "Open settings" and "Quit".
+// The Server's icon by the clock on Windows, with "Open settings" and "Quit", and "Update to
+// MyTvFlix <version>" with a notification once a newer version is out (see updates.ts).
 //
 // Windows has no tray API for Node, so the icon is a small PowerShell script (Windows
 // Forms NotifyIcon, part of every Windows 10 and 11) that the Server starts hidden. The
 // script writes one line to the Server for each pick: "open" (Open settings, or a click on
-// the icon) or "quit". It removes itself when the Server stops.
+// the icon or its notification), "update" or "quit". When a newer version is found, the Server
+// starts the icon again with the Update item. It removes itself when the Server stops.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
@@ -13,6 +15,8 @@ export type TrayScriptOptions = {
   serverPid: number;
   /** A program (the Server's exe) whose icon is shown. */
   iconPath: string;
+  /** A newer version that is out: the menu offers to update to it, and a notification says so once. */
+  update?: string;
 };
 
 export type TrayCommand = { file: string; args: string[] };
@@ -20,6 +24,8 @@ export type TrayCommand = { file: string; args: string[] };
 export type TrayOptions = TrayScriptOptions & {
   onOpenSettings: () => void;
   onQuit: () => void;
+  /** Update to [update] was picked. */
+  onUpdate?: () => void;
   /** What to run instead of PowerShell (tests). */
   command?: TrayCommand;
 };
@@ -35,7 +41,17 @@ function quoted(text: string): string {
 }
 
 /** The PowerShell script that shows the icon. */
-export function trayScript({ settingsUrl, serverPid, iconPath }: TrayScriptOptions): string {
+export function trayScript({ settingsUrl, serverPid, iconPath, update }: TrayScriptOptions): string {
+  const updateItem = update
+    ? `$update = $menu.Items.Add(${quoted(`Update to MyTvFlix ${update}`)})
+$update.add_Click({ Send 'update' })
+$icon.add_BalloonTipClicked({ Send 'open' })
+`
+    : "";
+  const notice = update
+    ? `$icon.ShowBalloonTip(15000, ${quoted(`MyTvFlix ${update} is out`)}, ${quoted("To install it, select Update to MyTvFlix " + update + " on this icon.")}, [System.Windows.Forms.ToolTipIcon]::Info)
+`
+    : "";
   return `$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -51,7 +67,7 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $open = $menu.Items.Add(${quoted("Open settings")})
 $open.ToolTipText = ${quoted(settingsUrl)}
 $open.add_Click({ Send 'open' })
-$quit = $menu.Items.Add(${quoted("Quit")})
+${updateItem}$quit = $menu.Items.Add(${quoted("Quit")})
 $quit.add_Click({
   Send 'quit'
   $icon.Visible = $false
@@ -75,7 +91,7 @@ $timer.add_Tick({
 $timer.Start()
 
 $icon.Visible = $true
-[System.Windows.Forms.Application]::Run()
+${notice}[System.Windows.Forms.Application]::Run()
 $icon.Dispose()
 `;
 }
@@ -110,6 +126,7 @@ export function startTray(options: TrayOptions): Tray {
   createInterface({ input: child.stdout! }).on("line", (line) => {
     const pick = line.trim();
     if (pick === "open") options.onOpenSettings();
+    else if (pick === "update") options.onUpdate?.();
     else if (pick === "quit") options.onQuit();
   });
   return {

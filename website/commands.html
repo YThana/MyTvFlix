@@ -37,6 +37,7 @@
     <tr><td><a href="#autostart"><code>mytvflix autostart on|off|status</code></a></td><td>Starts the Server at every login, or stops doing so</td></tr>
     <tr><td><a href="#doctor"><code>mytvflix doctor</code></a></td><td>Checks what stops the TV finding or playing from the Server, each with a fix</td></tr>
     <tr><td><a href="#tv"><code>mytvflix tv pair|check|install</code></a></td><td>Installs or updates the TV App on the TV over the Wi-Fi</td></tr>
+    <tr><td><a href="#update"><code>mytvflix update</code></a></td><td>Updates the Server to the latest version and restarts it</td></tr>
     <tr><td><code>mytvflix help [command]</code></td><td>Help for each command, with all its options. <code>mytvflix --version</code> prints the version.</td></tr>
   </table>
 
@@ -67,7 +68,7 @@ MyTvFlix Server 0.1.0 is running as "Living-room-Mac" (process 8601).
 TV App address: http://192.168.1.8:8801
 Settings: http://localhost:8800 (opens only on this computer)
 Library: 6 Movies, 1 Series, 3 Episodes</pre></div>
-  <p><code>--json</code> prints the same as JSON.</p>
+  <p>When a newer MyTvFlix is out, it adds a line such as <code>Update: MyTvFlix 0.2.0 is out (this is 0.1.0). Run: mytvflix update</code>. <code>--json</code> prints the same as JSON.</p>
 
   <h2 id="stop">mytvflix stop</h2>
   <p>Stops the Server running on this computer, whether it runs in the background or in another window, and waits until it has stopped.</p>
@@ -110,6 +111,16 @@ Start at login is off. Turn it on with: mytvflix autostart on</pre></div>
 Downloading the TV App 0.1.0 from GitHub…
 Installing the TV App on the TV. This takes up to a minute…
 Installed the TV App on the TV. Open MyTvFlix from the TV's apps.</pre></div>
+
+  <h2 id="update">mytvflix update</h2>
+  <p>Updates the Server to the latest release: it runs <code>npm install -g --allow-scripts=ffmpeg-static mytvflix@&lt;version&gt;</code>, then restarts the Server if it is running, with the same data folder and ports. Start at login keeps working. <code>--check</code> only says whether a newer version is out.</p>
+  <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix update
+MyTvFlix 0.2.0 is out (this is 0.1.0). What's new: https://github.com/YThana/MyTvFlix/releases/tag/v0.2.0
+Installing it: npm install -g --allow-scripts=ffmpeg-static mytvflix@0.2.0
+Restarting the MyTvFlix Server…
+MyTvFlix Server 0.2.0 is running.
+Then update the TV App on each TV: mytvflix tv install (or Update next to the TV on the settings page).</pre></div>
+  <p>On Windows, use <strong>Update now</strong> on the settings page or the MyTvFlix icon by the clock instead (see <a href="windows.html#update">Updating</a>).</p>
 
   <h2>Where things are kept</h2>
   <table>

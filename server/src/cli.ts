@@ -13,6 +13,15 @@ import { DEFAULT_PORT, optionsToKeep, portFrom, start, START_OPTIONS, START_USAG
 import { openInBrowser } from "./tray.js";
 import { tvInstallFor } from "./tv-app-release.js";
 import { TvInstallError } from "./tv-install.js";
+import {
+  compareVersions,
+  githubLatestRelease,
+  updateHow,
+  updateInstructions,
+  UpdateError,
+  windowsInstallerUpdate,
+  type LatestRelease,
+} from "./updates.js";
 
 const USAGE = `Usage: mytvflix [command] [options]
 
@@ -27,6 +36,7 @@ Commands:
   autostart  Start the Server at login, or stop doing so: mytvflix autostart on|off|status
   doctor     Check why the TV can't find or play from the Server, and how to fix it
   tv         Install or update the TV App on the TV over the Wi-Fi: mytvflix tv pair|check|install
+  update     Update the Server to the latest version, and restart it
   help       Show help for a command, for example: mytvflix help start
 
 Options:
@@ -108,6 +118,16 @@ The port changes when the TV restarts; the address used last is remembered.
                           (app/build/outputs/apk/release/app-release.apk)
   --data-folder <path>    Where the address used last is kept (default ${defaultDataFolder()})`;
 
+const UPDATE_USAGE = `Usage: mytvflix update [--check] [--settings-port <port>]
+
+Updates the MyTvFlix Server to the latest release. Installed with npm, it runs
+  npm install -g --allow-scripts=ffmpeg-static mytvflix@<version>
+then restarts the Server if it is running, with the same data folder and ports (start at login
+keeps working). Then update the TV App on each TV: mytvflix tv install.
+
+  --check                 Only say whether a newer version is out
+${SETTINGS_PORT_HELP}`;
+
 const COMMANDS: Record<string, { usage: string; run: (args: string[]) => Promise<void> }> = {
   start: { usage: START_USAGE, run: start },
   status: { usage: STATUS_USAGE, run: status },
@@ -116,6 +136,7 @@ const COMMANDS: Record<string, { usage: string; run: (args: string[]) => Promise
   autostart: { usage: AUTOSTART_USAGE, run: autostartCommand },
   doctor: { usage: DOCTOR_USAGE, run: doctor },
   tv: { usage: TV_USAGE, run: tv },
+  update: { usage: UPDATE_USAGE, run: update },
 };
 
 /** Runs the `mytvflix` command line (the arguments after the program). */
@@ -234,6 +255,89 @@ async function tv(args: string[]): Promise<void> {
     return;
   }
   fail(action ? `Say pair <ip:port> <code>, check <ip:port> or install [<ip:port>] [--apk <file>].` : "Say what to do: pair, check or install.", TV_USAGE, 2);
+}
+
+async function update(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { ...PORT_OPTIONS, check: { type: "boolean" } } });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  let latest: LatestRelease;
+  try {
+    latest = await githubLatestRelease(SERVER_VERSION)();
+  } catch (error) {
+    console.error(`Couldn't find out the latest version: ${(error as Error).message}. Check this computer's internet connection and try again.`);
+    process.exitCode = 1;
+    return;
+  }
+  if (compareVersions(latest.version, SERVER_VERSION) <= 0) return void console.log(`MyTvFlix ${SERVER_VERSION} is the latest version.`);
+  console.log(`MyTvFlix ${latest.version} is out (this is ${SERVER_VERSION}). What's new: ${latest.url}`);
+  const how = updateHow();
+  if (values.check) return void console.log(how === "npm" ? "Update with: mytvflix update" : updateInstructions(how));
+  if (how === "source") return fail(updateInstructions(how), UPDATE_USAGE, 1);
+
+  if (how === "installer") {
+    const dataFolder = resolve(process.env.MYTVFLIX_DATA_FOLDER || defaultDataFolder());
+    try {
+      await windowsInstallerUpdate(dataFolder, SERVER_VERSION)(latest.version);
+    } catch (error) {
+      if (!(error instanceof UpdateError)) throw error;
+      console.error(error.fix ? `${error.message}\n${error.fix}` : error.message);
+      process.exitCode = 1;
+      return;
+    }
+    return void console.log("The installer is running: it stops the Server, updates it and starts it again.");
+  }
+
+  const before = await serverState(settingsPort);
+  const install = ["install", "-g", "--allow-scripts=ffmpeg-static", `mytvflix@${latest.version}`];
+  console.log(`Installing it: npm ${install.join(" ")}`);
+  const code = await runNpm(install);
+  if (code !== 0) {
+    const sudo = process.platform === "win32" ? "" : "sudo ";
+    return fail(
+      code === undefined
+        ? "npm isn't on this computer's PATH, so MyTvFlix can't update itself. Install Node.js (it comes with npm), then try again."
+        : `npm couldn't install MyTvFlix ${latest.version} (see above). If it says EACCES or permission denied, run ` +
+            `${sudo}npm ${install.join(" ")}, then mytvflix stop and mytvflix open.`,
+      UPDATE_USAGE,
+      1,
+    );
+  }
+  const tvApps = "Then update the TV App on each TV: mytvflix tv install (or Update next to the TV on the settings page).";
+  if (before.state !== "running") {
+    return void console.log(`Updated to MyTvFlix ${latest.version}. Start it with: mytvflix open\n${tvApps}`);
+  }
+
+  // The running Server is the old version: start the new one in its place, with the same data folder and ports.
+  const { server } = before.status;
+  console.log("Restarting the MyTvFlix Server…");
+  if (!(await stopServer(settingsPort))) {
+    return fail(`Updated, but the running Server (process ${server.pid}) didn't stop. Stop it, then: mytvflix open`, UPDATE_USAGE, 1);
+  }
+  const dataFolder = server.dataFolder ?? resolve(process.env.MYTVFLIX_DATA_FOLDER || defaultDataFolder());
+  startInBackground(["start", ...optionsToKeep(dataFolder, server.port, settingsPort), "--background"]);
+  const after = (await waitUntilRunning(settingsPort, 30_000)) ? await serverState(settingsPort) : undefined;
+  if (after?.state !== "running") {
+    return fail("Updated, but the Server didn't start again: see server.log in its data folder, or run mytvflix start.", UPDATE_USAGE, 1);
+  }
+  const version = after.status.server.version;
+  console.log(
+    version === latest.version
+      ? `MyTvFlix Server ${version} is running.`
+      : `The Server is running again, but as ${version}: the mytvflix command found first on the PATH may be another copy (which mytvflix).`,
+  );
+  const autostart = await autostartFor().status();
+  if (autostart.state === "broken") console.log(describeAutostart(autostart));
+  console.log(tvApps);
+}
+
+/** Runs npm with its output shown; resolves with its exit code, undefined when npm can't be found. */
+function runNpm(args: string[]): Promise<number | undefined> {
+  return new Promise((done) => {
+    // On Windows npm is npm.cmd, which only runs through the shell.
+    const child = spawn("npm", args, { stdio: "inherit", shell: process.platform === "win32" });
+    child.once("error", () => done(undefined));
+    child.once("exit", (code) => done(code ?? 1));
+  });
 }
 
 async function autostartCommand(args: string[]): Promise<void> {

@@ -17,6 +17,7 @@ import type { RecentTv } from "./recent-tvs.js";
 import { readJson, sendJson as sendHttpJson } from "./http-json.js";
 import { SettingsError, type ServerSettings } from "./settings.js";
 import { TvInstallError, type TvInstall } from "./tv-install.js";
+import { UpdateError, type ReleaseCheck } from "./updates.js";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -32,6 +33,8 @@ export type ServerInfo = {
   port: number;
   /** The program running the Server (node, or MyTvFlix.exe): what a firewall rule names. */
   program: string;
+  /** Where it keeps its settings and Library (`mytvflix update` restarts it with the same one). */
+  dataFolder: string;
   /** Where the TV App can reach the Server, for example http://192.168.1.8:8801 (one per network). */
   tvAppAddresses: string[];
 };
@@ -56,6 +59,8 @@ export type SettingsPageOptions = {
   tvInstall?: TvInstall;
   /** Only approved TVs: the switch, the TVs asking to watch, and the TVs allowed to. */
   approvedTvs?: ApprovedTvs;
+  /** Checking for a newer MyTvFlix, and updating this Server; without it, neither is offered. */
+  releaseCheck?: ReleaseCheck;
 };
 
 export type StartAtLogin = { autostart: Autostart; command: string[] };
@@ -63,7 +68,7 @@ export type StartAtLogin = { autostart: Autostart; command: string[] };
 /** Handles one settings-page request. */
 export function settingsPage(
   settings: ServerSettings,
-  { port, server, onQuit, tvs, log, autostart, keepAwake, doctor, tvInstall, approvedTvs }: SettingsPageOptions,
+  { port, server, onQuit, tvs, log, autostart, keepAwake, doctor, tvInstall, approvedTvs, releaseCheck }: SettingsPageOptions,
 ) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (!isFromThisComputer(req, port())) {
@@ -77,7 +82,34 @@ export function settingsPage(
     if (method === "GET" && path === "/api/settings") {
       return sendJson(res, 200, { mediaFolders: settings.mediaFolderStatus(), tmdbKey: settings.tmdbKeyStatus() });
     }
-    if (method === "GET" && path === "/api/status") return sendJson(res, 200, { ...settings.status(), server: server() });
+    if (method === "GET" && path === "/api/status") {
+      return sendJson(res, 200, { ...settings.status(), server: server(), update: releaseCheck?.status() ?? null });
+    }
+    // Updates: the release check's switch, Check now, and (Windows) Update.
+    if (releaseCheck && (path === "/api/update" || path.startsWith("/api/update/"))) {
+      if (method === "GET" && path === "/api/update") return sendJson(res, 200, releaseCheck.status());
+      if (!isSameOriginJson(req, port())) {
+        return sendJson(res, 403, { error: "Changes must come from the settings page itself." });
+      }
+      const body = await readJson(req);
+      if (method === "PUT" && path === "/api/update") {
+        if (typeof body?.on !== "boolean") return sendJson(res, 400, { error: 'Send { "on": true } or { "on": false }.' });
+        releaseCheck.setEnabled(body.on);
+        return sendJson(res, 200, releaseCheck.status());
+      }
+      if (method === "POST" && path === "/api/update/check") {
+        await releaseCheck.checkNow();
+        return sendJson(res, 200, releaseCheck.status());
+      }
+      if (method === "POST" && path === "/api/update/install") {
+        try {
+          return sendJson(res, 202, { message: await releaseCheck.install() });
+        } catch (error) {
+          if (!(error instanceof UpdateError)) throw error;
+          return sendJson(res, 400, { error: error.fix ? `${error.message} ${error.fix}` : error.message });
+        }
+      }
+    }
     if (method === "GET" && path === "/api/tvs") return sendJson(res, 200, { items: tvs() });
     if (method === "GET" && path === "/api/log") return sendJson(res, 200, { lines: log() });
     if (method === "GET" && path === "/api/autostart" && autostart) return sendJson(res, 200, await autostart.autostart.status());
@@ -284,19 +316,29 @@ const PAGE = `<!DOCTYPE html>
   ul.checks .mark { display: inline-block; width: 1.4rem; font-weight: 700; } ul.checks .fix { display: block; margin-left: 1.4rem; color: var(--muted); }
   .check-ok .mark { color: #2a9d4b; } .check-warn .mark { color: #d38b00; } .check-fail .mark { color: var(--accent); }
   pre.log { max-height: 18rem; overflow: auto; font-size: 0.8rem; padding: 0.6rem; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-all; }
+  .banner { border: 1px solid var(--brand); border-left-width: 4px; border-radius: 6px; padding: 0.6rem 0.9rem; margin: 1rem 0; }
+  .banner p { margin: 0.3rem 0 0; } .banner .done, .banner .error { min-height: 0; }
+  .label { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0 0.45rem; border-radius: 999px; border: 1px solid currentColor; color: #d38b00; margin-left: 0.3rem; }
+  td button { padding: 0.1rem 0.6rem; }
   footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--line); font-size: 0.85rem; display: flex; gap: 0.8rem; align-items: center; }
 </style>
 </head>
 <body>
 <h1>${LOGO_MARK}<b>MyTv<span>Flix</span> Server</b></h1>
 <p class="muted">Settings for this Server. This page only opens on the Server itself.</p>
+<div id="update-banner" class="banner" hidden>
+  <span id="update-text"></span>
+  <button type="button" id="update-now" hidden>Update now</button>
+  <a id="update-notes" target="_blank" rel="noopener noreferrer">What's new</a>
+  <p class="done" id="update-message" role="status"></p>
+</div>
 
 <h2>Server</h2>
 <table class="facts"><tbody id="server-facts"></tbody></table>
 
 <h2>TVs</h2>
 <p class="muted">TVs (and other devices) that reached this Server since it started, most recent first.</p>
-<table id="tvs-table" hidden><thead><tr><th>TV</th><th>Address</th><th>TV App</th><th>Last seen</th></tr></thead><tbody id="tvs"></tbody></table>
+<table id="tvs-table" hidden><thead><tr><th>TV</th><th>Address</th><th>TV App</th><th>Last seen</th><th></th></tr></thead><tbody id="tvs"></tbody></table>
 <p id="no-tvs" class="muted">No TV has reached this Server since it started: open MyTvFlix on the TV.</p>
 <p class="error" id="tv-update"></p>
 
@@ -348,6 +390,15 @@ const PAGE = `<!DOCTYPE html>
   <h2>Files without a Match</h2>
   <p class="muted">TMDB found nothing for the name taken from these files. Rename them to "Title (Year)" for a Movie or "Series Name S01E02" for an Episode.</p>
   <table><thead><tr><th>Taken for</th><th>File</th></tr></thead><tbody id="unmatched"></tbody></table>
+</div>
+
+<div id="updates-section" hidden>
+<h2>Updates</h2>
+<p class="muted">Once a day, this Server asks GitHub for the number of the latest MyTvFlix version, and this page says when a newer one is out. It sends nothing else: nothing about your Library, your TVs or you.</p>
+<label><input type="checkbox" id="update-check"> Check for new versions</label>
+<button type="button" id="check-now">Check now</button>
+<p id="update-detail" class="muted"></p>
+<p class="error" id="update-error" role="alert"></p>
 </div>
 
 <div id="autostart-section" hidden>
@@ -559,19 +610,130 @@ function ago(iso) {
   return new Date(iso).toLocaleString();
 }
 
+/** Whether version a (such as 0.10.0) is newer than b (0.9.2); a pre-release (0.3.0-rc.1) comes before its release. */
+function isNewer(a, b) {
+  const parts = (v) => v.split("-")[0].split(".").map((n) => parseInt(n, 10) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return !a.includes("-") && b.includes("-");
+}
+
+/** The TV App's version, marked when it doesn't match this Server's. */
+function tvAppCell(appVersion) {
+  const cell = document.createElement("td");
+  cell.append(appVersion || "–");
+  if (appVersion && serverVersion && appVersion !== serverVersion) {
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = isNewer(appVersion, serverVersion) ? "Newer than this Server" : "Out of date";
+    cell.append(label);
+  }
+  return cell;
+}
+
+function textCell(text, isPath) {
+  const cell = document.createElement("td");
+  const inner = document.createElement(isPath ? "code" : "span");
+  inner.textContent = text;
+  cell.append(inner);
+  return cell;
+}
+
+/** Update next to a TV: installs the TV App again, at the address used last if it is this TV's. */
+function updateTv(tv) {
+  $("tv-install-section").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("tv-install-forms").hidden) return; // adb is missing: the section says how to get it
+  const sameTv = lastInstallAddress && lastInstallAddress.split(":")[0] === tv.address;
+  $("install-address").value = sameTv ? lastInstallAddress : tv.address + ":";
+  if (sameTv) return $("tv-install").requestSubmit();
+  $("install-address").focus();
+  say("install-message", true, "Add the port shown on " + tv.name + "'s Wireless debugging screen (Settings → System → Developer options), then select Install.");
+}
+
 async function refreshTvs() {
   try {
     const { items } = await call("GET", "/api/tvs");
     $("tvs-table").hidden = items.length === 0;
     $("no-tvs").hidden = items.length > 0;
-    fillTable($("tvs"), items.map((tv) => [[tv.name || "(not the TV App)", false], [tv.address, true], [tv.appVersion || "–", false], [ago(tv.lastSeen), false]]));
-    const behind = items.filter((tv) => tv.appVersion && serverVersion && tv.appVersion !== serverVersion);
-    $("tv-update").textContent = behind.length === 0 ? ""
-      : behind.map((tv) => tv.name).join(", ") + (behind.length === 1 ? " has" : " have") +
-        " a different version of the TV App than this Server (" + serverVersion + "): update the TV App so the two work together" +
-        ($("tv-install-section").hidden ? "." : " (Install the TV App, below).");
+    const canInstall = !$("tv-install-section").hidden;
+    $("tvs").replaceChildren(...items.map((tv) => {
+      const row = document.createElement("tr");
+      row.append(textCell(tv.name || "(not the TV App)"), textCell(tv.address, true), tvAppCell(tv.appVersion), textCell(ago(tv.lastSeen)));
+      const action = document.createElement("td");
+      if (canInstall && tv.appVersion && serverVersion && isNewer(serverVersion, tv.appVersion)) {
+        const update = document.createElement("button");
+        update.textContent = "Update";
+        update.title = "Install the TV App " + serverVersion + " on " + tv.name;
+        update.onclick = () => updateTv(tv);
+        action.append(update);
+      }
+      row.append(action);
+      return row;
+    }));
+    const behind = items.filter((tv) => tv.appVersion && serverVersion && isNewer(serverVersion, tv.appVersion));
+    const ahead = items.filter((tv) => tv.appVersion && serverVersion && isNewer(tv.appVersion, serverVersion));
+    $("tv-update").textContent = [
+      behind.length === 0 ? ""
+        : behind.map((tv) => tv.name).join(", ") + (behind.length === 1 ? " has" : " have") + " an older TV App than this Server (" + serverVersion +
+          "), so some things may not work: " + (canInstall ? "select Update next to it." : "update the TV App (mytvflix tv install)."),
+      ahead.length === 0 ? ""
+        : ahead.map((tv) => tv.name).join(", ") + (ahead.length === 1 ? " has" : " have") + " a newer TV App than this Server: update the Server.",
+    ].filter(Boolean).join(" ");
   } catch (error) { /* the Server is stopping */ }
 }
+
+// ---- Updates ----
+
+/** The version being installed by Update now: the page reloads once the Server runs it. */
+let updatingTo = null;
+
+function showUpdate(update) {
+  $("updates-section").hidden = !update;
+  if (!update) { $("update-banner").hidden = true; return; }
+  $("update-check").checked = update.on;
+  $("update-detail").textContent =
+    !update.on ? "Off: this Server doesn't check. New versions are listed on GitHub, under Releases."
+    : !update.checkedAt ? "Not checked yet."
+    : "Last checked " + ago(update.checkedAt) +
+      (update.error ? ", but it didn't work (" + update.error + "). It tries again in an hour."
+        : update.available ? "." : ": " + update.current + " is the latest version.");
+  const latest = update.available ? update.latest : null;
+  $("update-banner").hidden = !latest;
+  if (!latest) return;
+  $("update-text").textContent = "MyTvFlix " + latest.version + " is out (this Server is " + update.current + ")." +
+    (update.canInstall ? ""
+      : " " + (update.how === "npm" ? "To update, run mytvflix update in a Terminal." : update.instructions) + " Then update the TV App on each TV.");
+  $("update-now").hidden = !update.canInstall || updatingTo !== null;
+  $("update-now").dataset.version = latest.version;
+  if (latest.url.startsWith("https://")) $("update-notes").href = latest.url;
+}
+
+$("update-now").onclick = async () => {
+  const version = $("update-now").dataset.version;
+  if (!confirm("Update to MyTvFlix " + version + "? The Server stops for a minute while it updates, and anything playing on a TV stops.")) return;
+  $("update-now").disabled = true;
+  say("update-message", true, "Downloading MyTvFlix " + version + "…");
+  try {
+    say("update-message", true, (await call("POST", "/api/update/install", {})).message + " This page reloads by itself.");
+    updatingTo = version;
+    $("update-now").hidden = true;
+  } catch (error) { say("update-message", false, error.message); }
+  finally { $("update-now").disabled = false; }
+};
+
+$("update-check").onchange = async () => {
+  $("update-error").textContent = "";
+  try { showUpdate(await call("PUT", "/api/update", { on: $("update-check").checked })); }
+  catch (error) { $("update-error").textContent = error.message; $("update-check").checked = !$("update-check").checked; }
+};
+
+$("check-now").onclick = async () => {
+  $("check-now").disabled = true;
+  $("update-error").textContent = "";
+  try { showUpdate(await call("POST", "/api/update/check", {})); }
+  catch (error) { $("update-error").textContent = error.message; }
+  finally { $("check-now").disabled = false; }
+};
 
 function showApprovedTvs(state) {
   $("approved-section").hidden = false;
@@ -593,11 +755,7 @@ function showApprovedTvs(state) {
   $("no-approved").hidden = !state.on || state.approved.length > 0;
   $("approved-tvs").replaceChildren(...state.approved.map((tv) => {
     const row = document.createElement("tr");
-    for (const text of [tv.name, tv.appVersion || "–", tv.lastSeen ? ago(tv.lastSeen) : "not yet"]) {
-      const cell = document.createElement("td");
-      cell.textContent = text;
-      row.append(cell);
-    }
+    row.append(textCell(tv.name), tvAppCell(tv.appVersion), textCell(tv.lastSeen ? ago(tv.lastSeen) : "not yet"));
     const cell = document.createElement("td");
     const remove = document.createElement("button");
     remove.textContent = "Remove";
@@ -640,6 +798,7 @@ function say(id, done, text) {
 }
 
 let releaseDownloaded = false;
+let lastInstallAddress = null;
 
 async function showTvInstall() {
   try {
@@ -650,6 +809,7 @@ async function showTvInstall() {
     $("adb-missing").hidden = !!state.adb;
     $("adb-missing").textContent = state.adbHelp || "";
     $("tv-install-forms").hidden = !state.adb;
+    lastInstallAddress = state.lastAddress || null;
     if (state.lastAddress && !$("install-address").value) $("install-address").value = state.lastAddress;
     releaseDownloaded = !!state.release?.downloaded;
   } catch (error) { /* the Server is stopping */ }
@@ -691,7 +851,9 @@ async function refreshLog() {
 async function refreshStatus() {
   try {
     const status = await call("GET", "/api/status");
+    if (updatingTo && status.server.version === updatingTo) return location.reload();
     showServer(status.server);
+    showUpdate(status.update);
     $("movies").textContent = status.movies;
     $("series").textContent = status.series;
     $("episodes").textContent = status.episodes;
@@ -712,7 +874,7 @@ async function refreshStatus() {
     $("unmatched-section").hidden = status.unmatchedFiles.length === 0;
     fillTable($("unmatched"), status.unmatchedFiles.map((f) => [[f.title, false], [f.path, true]]));
   } catch (error) {
-    $("scan").textContent = "Can't reach the Server: is it still running?";
+    $("scan").textContent = updatingTo ? "Updating: the Server starts again in a minute or so…" : "Can't reach the Server: is it still running?";
   }
 }
 

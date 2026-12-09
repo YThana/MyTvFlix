@@ -16,6 +16,7 @@ import { keepConsoleIn, LogBuffer } from "./log-buffer.js";
 import { defaultDataFolder, loadServerId } from "./server-id.js";
 import { DEFAULT_SETTINGS_PORT, SERVER_VERSION, startServer, type RunningServer } from "./server.js";
 import { openInBrowser, startTray, type Tray } from "./tray.js";
+import { githubLatestRelease, updateHow, windowsInstallerUpdate } from "./updates.js";
 
 export const DEFAULT_PORT = 8801;
 
@@ -88,11 +89,24 @@ export async function start(args: string[]): Promise<void> {
   const tmdbKey = (values["tmdb-key"] || process.env.MYTVFLIX_TMDB_KEY || "").trim() || undefined;
 
   let stop = () => {};
+  // A newer version found before the tray icon is up is shown when it comes up.
+  let foundUpdate: string | undefined;
+  let showUpdateInTray = (_version: string) => {};
+  const how = updateHow();
   const server: RunningServer = await startServer({
     onQuit: () => stop(),
     log,
     keepAwake: { lock: systemLock() },
     tvInstall: tvInstallFor(dataFolder, SERVER_VERSION),
+    updates: {
+      how,
+      latestRelease: githubLatestRelease(SERVER_VERSION),
+      install: how === "installer" && process.platform === "win32" ? windowsInstallerUpdate(dataFolder, SERVER_VERSION) : undefined,
+      onNewVersion: (latest) => {
+        foundUpdate = latest.version;
+        showUpdateInTray(latest.version);
+      },
+    },
     doctor: () => runDoctor(realDoctorSystem(server.settingsPort), { settingsPort: server.settingsPort, port: server.port }),
     keepAwakeSetting: values["keep-awake"],
     autostart: { autostart: autostartFor(), command: backgroundStartCommand(optionsToKeep(dataFolder, port, settingsPort)) },
@@ -141,13 +155,25 @@ export async function start(args: string[]): Promise<void> {
     void Promise.allSettled([tray?.close(), server.close()]).finally(() => process.exit(0));
   };
   if (process.platform === "win32") {
-    tray = startTray({
-      settingsUrl,
-      serverPid: process.pid,
-      iconPath: process.execPath,
-      onOpenSettings: () => openInBrowser(settingsUrl),
-      onQuit: stop,
-    });
+    const showTray = (update?: string) =>
+      startTray({
+        settingsUrl,
+        serverPid: process.pid,
+        iconPath: process.execPath,
+        update: server.installUpdate ? update : undefined,
+        onOpenSettings: () => openInBrowser(settingsUrl),
+        onUpdate: () => {
+          // The installer shows its progress; if it can't start, the settings page says why.
+          server.installUpdate?.().then(console.log, (error: Error) => {
+            console.error(`Couldn't update: ${error.message}`);
+            openInBrowser(settingsUrl);
+          });
+        },
+        onQuit: stop,
+      });
+    tray = showTray(foundUpdate);
+    // A newer version found: the icon comes back with Update on it, and says so once.
+    showUpdateInTray = (version) => void tray?.close().then(() => (tray = showTray(version)));
   }
   if (values["open-settings"]) openInBrowser(settingsUrl);
 

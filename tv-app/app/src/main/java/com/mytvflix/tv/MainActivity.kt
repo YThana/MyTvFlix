@@ -77,8 +77,9 @@ class MainActivity : ComponentActivity() {
         val discovery = NsdServerDiscovery(this)
         val subtitleChoice = SharedPreferencesSubtitleChoiceStore(this)
         // Names this TV (as set in its settings) and the TV App's version to the Server's dashboard.
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
         val userAgent = tvAppUserAgent(
-            appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?",
+            appVersion = appVersion,
             deviceName = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
         )
         // A Server with "Only approved TVs" on gets this TV's token with every request: the API, Artwork and playback.
@@ -110,7 +111,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) {
-                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access)
+                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access, appVersion)
                     if (launching) LaunchOverlay(onDone = { launching = false })
                 }
             }
@@ -180,6 +181,7 @@ private fun TvApp(
     subtitleChoice: SubtitleChoiceStore,
     clientFor: (String) -> ServerClient,
     access: ServerAccess,
+    appVersion: String,
 ) {
     val backStack = remember { mutableStateListOf<Screen>(Screen.FindServer) }
     val savedStates = rememberSaveableStateHolder()
@@ -207,7 +209,7 @@ private fun TvApp(
     }
 
     val screen = backStack.last()
-    savedStates.SaveableStateProvider(screen.stateKey) { ScreenContent(screen, backStack, openLibrary, lastServer, discovery, subtitleChoice, clientFor) }
+    savedStates.SaveableStateProvider(screen.stateKey) { ScreenContent(screen, backStack, openLibrary, lastServer, discovery, subtitleChoice, clientFor, appVersion) }
 }
 
 @Composable
@@ -219,6 +221,7 @@ private fun ScreenContent(
     discovery: ServerDiscovery,
     subtitleChoice: SubtitleChoiceStore,
     clientFor: (String) -> ServerClient,
+    appVersion: String,
 ) {
     when (screen) {
         Screen.FindServer, is Screen.SwitchServer -> {
@@ -259,7 +262,7 @@ private fun ScreenContent(
         is Screen.Home -> {
             val viewModel: HomeViewModel = viewModel(
                 key = "home:${screen.client.address}",
-                factory = viewModelFactory { initializer { HomeViewModel(screen.client) } },
+                factory = viewModelFactory { initializer { HomeViewModel(screen.client, appVersion) } },
             )
             HomeScreen(
                 viewModel,

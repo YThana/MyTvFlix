@@ -2,8 +2,10 @@
 // `mytvflix status`, `stop` and `open` use it. See settings-page.ts for the endpoints.
 import type { ServerInfo } from "./settings-page.js";
 import type { LibraryStatus } from "./settings.js";
+import type { UpdateStatus } from "./updates.js";
 
-export type RunningStatus = LibraryStatus & { server: ServerInfo };
+/** What the running Server says about itself; `update` is null when it doesn't check for new versions (absent from older Servers). */
+export type RunningStatus = LibraryStatus & { server: ServerInfo; update?: UpdateStatus | null };
 
 /** What answers on the settings port. */
 export type ServerState =
@@ -68,6 +70,10 @@ export function describeStatus(status: RunningStatus, settingsPort: number): str
   if (status.scanning) {
     const progress = status.scanProgress;
     lines.push(progress ? `Scanning the Media Folders: ${progress.filesRead} of ${progress.filesFound} files read` : "Scanning the Media Folders");
+  }
+  const update = status.update;
+  if (update?.available && update.latest) {
+    lines.push(`Update: MyTvFlix ${update.latest.version} is out (this is ${update.current}). ${update.instructions}`);
   }
   return lines.join("\n");
 }

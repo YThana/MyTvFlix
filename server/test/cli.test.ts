@@ -2,6 +2,7 @@
 // ships (dist/mytvflix.js), as a separate program.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -24,8 +25,19 @@ let settingsPort: number;
 let foreground: ChildProcess | undefined;
 let mediaFolder: MediaFolder | undefined;
 
+/** The tag of GitHub's latest release, as the fake GitHub every command and Server here asks gives it. */
+let latestTag: string;
+let latestReleaseUrl: string;
+
 beforeAll(async () => {
   await run(process.execPath, ["--import", "tsx", "scripts/build-cli.ts"], { cwd: serverDir });
+  const github = createServer((_req, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ tag_name: latestTag, html_url: `https://github.com/YThana/MyTvFlix/releases/tag/${latestTag}` }));
+  });
+  await new Promise<void>((resolve) => github.listen(0, "127.0.0.1", resolve));
+  github.unref();
+  latestReleaseUrl = `http://127.0.0.1:${(github.address() as AddressInfo).port}/repos/YThana/MyTvFlix/releases/latest`;
 }, 60_000);
 
 beforeEach(async () => {
@@ -51,9 +63,19 @@ esac
 `,
   );
   await chmod(join(bin, "adb"), 0o755);
+  // A fake npm, logging each command; it fails when NPM_FAILS is set.
+  await writeFile(join(bin, "npm"), `#!/bin/sh\necho "$@" >> "${join(dataFolder, "npm.txt")}"\n[ -z "$NPM_FAILS" ] || { echo "npm error code EACCES" >&2; exit 243; }\n`);
+  await chmod(join(bin, "npm"), 0o755);
   settingsPort = await freePort();
-  // Never the real data folder or settings port.
-  env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, MYTVFLIX_DATA_FOLDER: dataFolder, MYTVFLIX_SETTINGS_PORT: String(settingsPort) };
+  latestTag = `v${(JSON.parse(await readFile(join(serverDir, "package.json"), "utf8")) as { version: string }).version}`;
+  // Never the real data folder, settings port or GitHub.
+  env = {
+    ...process.env,
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+    MYTVFLIX_DATA_FOLDER: dataFolder,
+    MYTVFLIX_SETTINGS_PORT: String(settingsPort),
+    MYTVFLIX_LATEST_RELEASE_URL: latestReleaseUrl,
+  };
 });
 
 afterEach(async () => {
@@ -410,3 +432,93 @@ describe("mytvflix tv", () => {
   });
 });
 
+
+describe.skipIf(process.platform === "win32")("mytvflix update (#13)", { timeout: 60_000 }, () => {
+  const { version } = JSON.parse(readFileSync(join(serverDir, "package.json"), "utf8")) as { version: string };
+
+  async function npmLog(): Promise<string[]> {
+    return (await readFile(join(dataFolder, "npm.txt"), "utf8").catch(() => "")).split("\n").filter(Boolean);
+  }
+
+  it("says when this is the latest version, and installs nothing", async () => {
+    expect(await mytvflix(["update"])).toMatchObject({ code: 0, out: `MyTvFlix ${version} is the latest version.\n` });
+    expect(await npmLog()).toEqual([]);
+  });
+
+  it("with --check, says a newer version is out and how to update, installing nothing", async () => {
+    latestTag = "v9.9.9";
+
+    const { code, out } = await mytvflix(["update", "--check"]);
+
+    expect(code).toBe(0);
+    expect(out).toBe(
+      `MyTvFlix 9.9.9 is out (this is ${version}). What's new: https://github.com/YThana/MyTvFlix/releases/tag/v9.9.9\nUpdate with: mytvflix update\n`,
+    );
+    expect(await npmLog()).toEqual([]);
+  });
+
+  it("installs the newer version with npm when the Server isn't running", async () => {
+    latestTag = "v9.9.9";
+
+    const { code, out } = await mytvflix(["update"]);
+
+    expect(code).toBe(0);
+    expect(await npmLog()).toEqual(["install -g --allow-scripts=ffmpeg-static mytvflix@9.9.9"]);
+    expect(out).toContain("Updated to MyTvFlix 9.9.9. Start it with: mytvflix open");
+    expect(out).toContain("mytvflix tv install");
+    expect((await mytvflix(["status"])).code).toBe(1);
+  });
+
+  it("restarts the running Server afterwards, with the same data folder and ports", async () => {
+    const before = await startForeground(["start", "--port", "0"]);
+    const port = ((await (await fetch(`http://127.0.0.1:${settingsPort}/api/status`)).json()) as { server: { port: number } }).server.port;
+    const stopped = new Promise((resolve) => before.once("exit", resolve));
+    latestTag = "v9.9.9";
+
+    const { code, out } = await mytvflix(["update"]);
+    const after = JSON.parse((await mytvflix(["status", "--json"])).out);
+
+    expect(code).toBe(0);
+    expect(out).toContain("Restarting the MyTvFlix Server…");
+    expect(await stopped).toBe(0);
+    expect(after).toMatchObject({ running: true, server: { port, dataFolder } });
+    expect(after.server.pid).not.toBe(before.pid);
+    // The fake npm installs nothing, so the Server is still this version: it says so.
+    expect(out).toContain(`The Server is running again, but as ${version}`);
+  });
+
+  it("says what to do when npm fails, and leaves the Server running", async () => {
+    const server = await startForeground(["start", "--port", "0"]);
+    latestTag = "v9.9.9";
+    env.NPM_FAILS = "1";
+
+    const { code, err } = await mytvflix(["update"]);
+
+    expect(code).toBe(1);
+    expect(err).toContain("npm couldn't install MyTvFlix 9.9.9");
+    expect(err).toContain("sudo npm install -g --allow-scripts=ffmpeg-static mytvflix@9.9.9");
+    expect(server.exitCode).toBeNull();
+  });
+
+  it("says when GitHub can't be reached, with exit code 1", async () => {
+    env.MYTVFLIX_LATEST_RELEASE_URL = "http://127.0.0.1:9/latest";
+
+    const { code, err } = await mytvflix(["update"]);
+
+    expect(code).toBe(1);
+    expect(err).toContain("Couldn't find out the latest version: GitHub can't be reached");
+  });
+
+  it("shows a newer version in mytvflix status", async () => {
+    latestTag = "v9.9.9";
+    await startForeground(["start", "--port", "0"]);
+
+    let out = "";
+    for (let i = 0; i < 50 && !out.includes("Update:"); i++) {
+      out = (await mytvflix(["status"])).out;
+      if (!out.includes("Update:")) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    expect(out).toContain(`Update: MyTvFlix 9.9.9 is out (this is ${version}). Run: mytvflix update`);
+  });
+});

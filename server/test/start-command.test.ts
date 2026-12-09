@@ -35,7 +35,8 @@ function start(args: string[], env: Record<string, string> = {}) {
   child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", ...args], {
     cwd: serverDir,
     // Never touch the real per-user app-data folder (or the real settings port) from tests.
-    env: { ...process.env, MYTVFLIX_DATA_FOLDER: dataFolder, MYTVFLIX_SETTINGS_PORT: "0", ...env },
+    // Never GitHub: the release check finds nothing listening there.
+    env: { ...process.env, MYTVFLIX_DATA_FOLDER: dataFolder, MYTVFLIX_SETTINGS_PORT: "0", MYTVFLIX_LATEST_RELEASE_URL: "http://127.0.0.1:9/latest", ...env },
   });
   let output = "";
   child.stdout!.on("data", (chunk) => (output += chunk));
@@ -184,7 +185,7 @@ describe("Starting in the background, as Windows does at login (#19)", { timeout
     try {
       const second = spawn(process.execPath, ["--import", "tsx", "src/main.ts", "--background", "--port", "0"], {
         cwd: serverDir,
-        env: { ...process.env, MYTVFLIX_DATA_FOLDER: secondDataFolder, MYTVFLIX_SETTINGS_PORT: new URL(settingsUrl!).port },
+        env: { ...process.env, MYTVFLIX_DATA_FOLDER: secondDataFolder, MYTVFLIX_SETTINGS_PORT: new URL(settingsUrl!).port, MYTVFLIX_LATEST_RELEASE_URL: "http://127.0.0.1:9/latest" },
       });
       const code = await new Promise((resolve) => second.once("exit", resolve));
 

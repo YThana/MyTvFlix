@@ -8,7 +8,7 @@ import { allRequiredPass, describeResults, runDoctor, type CheckResult, type Doc
 const running: RunningStatus = {
   movies: 1, series: 0, episodes: 0, titlesWithoutMatch: 0, scanning: false, scanProgress: null, unreadableFiles: [], unmatchedFiles: [],
   intros: { checking: null, queued: 0, done: 0, waiting: 0 },
-  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "C:\\Program Files\\nodejs\\node.exe", tvAppAddresses: ["http://192.168.1.8:8801"] },
+  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "C:\\Program Files\\nodejs\\node.exe", dataFolder: "/Users/amma/Library/Application Support/MyTvFlix", tvAppAddresses: ["http://192.168.1.8:8801"] },
 };
 
 /** A computer where everything is right, changed per test. */
@@ -158,6 +158,51 @@ describe("mytvflix doctor on Windows", () => {
       detail: expect.stringContaining('"Home WiFi" is set to Public'),
       fix: expect.stringContaining("Network profile type → Private"),
     });
+  });
+});
+
+describe("mytvflix doctor: updates (#13)", () => {
+  const status = (update: unknown): ServerState => ({ state: "running", status: { ...running, update } as RunningStatus });
+  const newer = { on: true, current: "0.1.0", latest: { version: "0.2.0", url: "https://github.com/x" }, available: true, checkedAt: "2026-12-09T10:00:00Z", error: null, how: "npm", instructions: "Run: mytvflix update", canInstall: false };
+
+  it("warns when a newer version is out, with how to update this Server", async () => {
+    expect(await check(computer({ serverState: async () => status(newer) }), "Updates")).toEqual({
+      check: "Updates", status: "warn", detail: "MyTvFlix 0.2.0 is out; this Server is 0.1.0.", fix: "Run: mytvflix update",
+    });
+  });
+
+  it("is ok when up to date, when the check is off, or when it couldn't check yet", async () => {
+    const upToDate = { ...newer, latest: { version: "0.1.0", url: "" }, available: false };
+    const off = { ...upToDate, on: false };
+    const failed = { ...newer, latest: null, available: false, error: "GitHub answered 503" };
+
+    expect(await check(computer({ serverState: async () => status(upToDate) }), "Updates")).toMatchObject({ status: "ok", detail: "Up to date: 0.1.0 is the latest version." });
+    expect(await check(computer({ serverState: async () => status(off) }), "Updates")).toMatchObject({ status: "ok", detail: "Checking for new versions is off (settings page, Updates)." });
+    expect(await check(computer({ serverState: async () => status(failed) }), "Updates")).toMatchObject({ status: "ok", detail: expect.stringContaining("GitHub answered 503") });
+  });
+
+  const withTvs = (items: unknown[]) =>
+    computer({ settingsApi: async <T>(path: string) => (path === "/api/tvs" ? { items } : undefined) as T });
+  const tv = (name: string, appVersion: string | null) => ({ address: "192.168.1.20", name, appVersion, lastSeen: "2026-12-09T10:00:00Z" });
+
+  it("warns about a TV whose TV App is older than the Server, with how to update it", async () => {
+    expect(await check(withTvs([tv("Living room TV", "0.0.9"), tv("Bedroom TV", "0.1.0")]), "TV Apps")).toEqual({
+      check: "TV Apps",
+      status: "warn",
+      detail: "Living room TV has TV App 0.0.9; this Server is 0.1.0. The two must match to work together.",
+      fix: "Update the TV App: Update next to the TV on the settings page (mytvflix open), or mytvflix tv install.",
+    });
+  });
+
+  it("says to update the Server when a TV App is newer", async () => {
+    expect(await check(withTvs([tv("Living room TV", "0.2.0")]), "TV Apps")).toMatchObject({
+      status: "warn", fix: expect.stringMatching(/^Update the Server/),
+    });
+  });
+
+  it("is ok when every TV App matches, and says nothing when no TV App was seen", async () => {
+    expect(await check(withTvs([tv("Living room TV", "0.1.0")]), "TV Apps")).toMatchObject({ status: "ok" });
+    expect(await check(withTvs([tv("VLC", null)]), "TV Apps")).toBeUndefined();
   });
 });
 

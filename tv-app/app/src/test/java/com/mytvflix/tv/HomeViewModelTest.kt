@@ -105,6 +105,19 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `says when the Server has a newer version than this TV App (#13)`() = runTest(dispatcher) {
+        home(featuredBlackGold, "movies" to blackGold)
+        routes.json("/v1/server", """{"id":"mac","name":"Mac mini","version":"0.3.0"}""")
+
+        val behind = HomeViewModel(client(), appVersion = "0.2.0")
+        val same = HomeViewModel(client(), appVersion = "0.3.0")
+        advanceUntilIdle()
+
+        assertEquals("A newer TV App is ready: update it from the computer's settings page.", behind.notice.value)
+        assertNull(same.notice.value)
+    }
+
+    @Test
     fun `an empty Library has no featured Title and no rows`() = runTest(dispatcher) {
         home(featured = null)
 
