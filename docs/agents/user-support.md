@@ -149,9 +149,12 @@ Start with the Doctor: `mytvflix doctor` (add `--json` for machine-readable outp
 
 ## Updating
 
-- **Mac and Linux:** `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix stop` and `mytvflix` (or `mytvflix open`).
-- **Windows:** run the newer installer. It stops the running Server, updates it and keeps the settings.
-- **Then the TV App:** **Install** on the settings page, or `mytvflix tv install`.
+The settings page shows a banner when a newer MyTvFlix is out; `mytvflix status` and the Doctor (**Updates**) say so too. The Server asks GitHub for the latest version once a day; the **Updates** switch on the settings page turns that off. `mytvflix update --check` checks right now.
+
+- **Mac and Linux:** `mytvflix update`. It installs the new version with npm and restarts the Server with the same settings; start at login keeps working. If npm says EACCES (permission denied), run the `sudo npm install -g …` line it prints, then `mytvflix stop` and `mytvflix open`. If the command says *Unknown command: update*, the installed MyTvFlix is older than it: run `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix stop` and `mytvflix open`, once.
+- **Windows:** **Update now** on the settings page, or **Update to MyTvFlix <version>** on the icon by the clock. It downloads the new installer, checks it against the release's checksums and runs it; the Server stops for a minute and starts again with the same settings. An older MyTvFlix without the button: run the newer `MyTvFlix-Setup-<version>.exe` from the latest release.
+- **Then the TV App:** the TV App and the Server must have the same version. TVs with an older TV App are marked **Out of date** on the settings page, and the TV App's Home says *"A newer TV App is ready…"*. Select **Update** next to the TV (Wireless debugging must be on; if the TV restarted, it asks for the new port), or `mytvflix tv install`. A TV App marked **Newer than this Server** means the Server needs updating first.
+- **Doctor messages:** *MyTvFlix <version> is out* (Updates): update as above. *<TV> has TV App <version>; this Server is <version>* (TV Apps): update the TV App, or the Server if the TV App is newer.
 
 ## Safety, in one paragraph to pass on
 

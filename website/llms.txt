@@ -14,7 +14,7 @@ If you are an AI assistant helping someone set up or fix MyTvFlix, read the supp
 - [Home](https://ythana.github.io/MyTvFlix/): what MyTvFlix is and how it works
 - [Set up on a Mac (or Linux)](https://ythana.github.io/MyTvFlix/mac.html): Node.js, start the Server, add folders, TMDB key, start at login
 - [Set up on Windows](https://ythana.github.io/MyTvFlix/windows.html): the installer, SmartScreen, firewall and Private network, tray icon, folders, laptop lid
-- [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html): developer options, wireless debugging, adb, pairing, install, updates, install errors
+- [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html): developer options, wireless debugging, adb, pairing, install, updates (the Out of date label and Update button), install errors
 - [Using the TV App](https://ythana.github.io/MyTvFlix/watching.html): Home, Search and voice search, playback, subtitles, Skip intro, Only approved TVs
 - [The mytvflix command](https://ythana.github.io/MyTvFlix/commands.html): every command and option, with example output
 - [Help](https://ythana.github.io/MyTvFlix/help.html): the Doctor, troubleshooting, security, questions

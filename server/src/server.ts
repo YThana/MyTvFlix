@@ -26,6 +26,7 @@ import { ServerSettings } from "./settings.js";
 import { TmdbCatalogue } from "./tmdb-catalogue.js";
 import { streamVersion } from "./stream.js";
 import { sendSidecarSubtitle } from "./subtitles.js";
+import { ReleaseCheck, type ReleaseCheckOptions } from "./updates.js";
 import { WatchProgress, type ContinueWatchingEntry, type WatchableKind } from "./watch-progress.js";
 
 import packageJson from "../package.json" with { type: "json" };
@@ -88,6 +89,11 @@ export type ServerOptions = {
   tvInstall?: TvInstall;
   /** The clock pairing requests expire by (see approved-tvs.ts); tests pass a fake one. */
   clock?: () => number;
+  /**
+   * Checking for a newer MyTvFlix once a day, and updating this Server (see updates.ts); without it,
+   * the Server never checks (as in tests that don't ask for it).
+   */
+  updates?: Omit<ReleaseCheckOptions, "store" | "current">;
 };
 
 export const DEFAULT_SETTINGS_PORT = 8800;
@@ -105,6 +111,8 @@ export type RunningServer = {
   name: string;
   /** Resolves when the startup scan of the Media Folder has been saved to the Library (it then updates by itself). */
   libraryReady: Promise<void>;
+  /** Windows: installs the newer version found (see updates.ts); undefined when this Server can't. */
+  installUpdate?: () => Promise<string>;
   close: () => Promise<void>;
 };
 
@@ -132,6 +140,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   });
   settings.follow(libraryUpdates);
   const libraryReady = libraryUpdates.ready;
+  const releaseCheck = options.updates && new ReleaseCheck({ ...options.updates, store, current: SERVER_VERSION });
 
   const http = createServer((req, res) => {
     handle(req, res).catch((error: unknown) => {
@@ -357,6 +366,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       pid: process.pid,
       port: apiPort,
       program: process.execPath,
+      dataFolder: options.dataFolder,
       tvAppAddresses: (options.host === "0.0.0.0" ? lanAddresses() : [options.host]).map((address) => `http://${address}:${apiPort}`),
     }),
     onQuit: options.onQuit,
@@ -365,6 +375,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     autostart: options.autostart,
     doctor: options.doctor,
     tvInstall: options.tvInstall,
+    releaseCheck,
     approvedTvs,
     keepAwake: keepAwake && {
       status: () => keepAwake.status(),
@@ -383,6 +394,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   });
 
   const shutDown = async () => {
+    releaseCheck?.close();
     await Promise.all([stopListening(http), stopListening(settingsHttp)]);
     await libraryUpdates.close();
     await intros.close();
@@ -395,6 +407,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     settingsPort = await listen(settingsHttp, options.settingsPort ?? DEFAULT_SETTINGS_PORT, options.settingsHost ?? "127.0.0.1");
     const { port } = http.address() as AddressInfo;
     if (options.announce) announcement = await announceServer({ name, id, port, version: SERVER_VERSION });
+    releaseCheck?.start();
   } catch (error) {
     await shutDown();
     throw error;
@@ -410,6 +423,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     mediaFolders,
     name,
     libraryReady,
+    installUpdate: releaseCheck?.status().canInstall ? () => releaseCheck.install() : undefined,
     close: async () => {
       keepAwake?.close();
       await announcement?.stop();

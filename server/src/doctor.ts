@@ -9,7 +9,9 @@ import { autostartFor, type AutostartState } from "./autostart.js";
 import { serverState, type ServerState } from "./control.js";
 import { isHomeNetworkAddress, isLoopbackAddress, lanAddresses } from "./home-network.js";
 import type { KeepAwakeStatus } from "./keep-awake.js";
+import type { RecentTv } from "./recent-tvs.js";
 import type { MediaFolderStatus, TmdbKeyStatus } from "./settings.js";
+import { compareVersions } from "./updates.js";
 
 export type CheckResult = {
   check: string;
@@ -131,6 +133,33 @@ export async function runDoctor(system: DoctorSystem, { settingsPort, port }: Do
       results.push(warn("Keep awake", "Off: this computer may go to sleep while the TV plays.", "Turn on Keep awake on the settings page."));
     } else if (awake) {
       results.push(ok("Keep awake", "This computer stays awake while the TV plays."));
+    }
+
+    // Updates: a newer MyTvFlix, and TV Apps that don't match this Server.
+    const update = running.update;
+    if (update?.available && update.latest) {
+      results.push(warn("Updates", `MyTvFlix ${update.latest.version} is out; this Server is ${update.current}.`, update.instructions));
+    } else if (update?.on && update.latest) {
+      results.push(ok("Updates", `Up to date: ${update.current} is the latest version.`));
+    } else if (update?.on && update.error) {
+      results.push(ok("Updates", `Couldn't check for a new version yet (${update.error}); the Server tries again later.`));
+    } else if (update && !update.on) {
+      results.push(ok("Updates", "Checking for new versions is off (settings page, Updates)."));
+    }
+    const tvs = (await system.settingsApi<{ items: RecentTv[] }>("/api/tvs"))?.items ?? [];
+    const version = running.server.version;
+    const mismatched = tvs.filter((tv) => tv.appVersion && tv.appVersion !== version);
+    if (mismatched.length > 0) {
+      const serverBehind = mismatched.some((tv) => compareVersions(tv.appVersion!, version) > 0);
+      results.push(warn(
+        "TV Apps",
+        `${mismatched.map((tv) => `${tv.name} has TV App ${tv.appVersion}`).join(", ")}; this Server is ${version}. The two must match to work together.`,
+        serverBehind
+          ? `Update the Server (${update?.instructions ?? "see the settings page"}), then the TV App if it's still different.`
+          : "Update the TV App: Update next to the TV on the settings page (mytvflix open), or mytvflix tv install.",
+      ));
+    } else if (tvs.some((tv) => tv.appVersion)) {
+      results.push(ok("TV Apps", `Every TV seen since the Server started has TV App ${version}, like the Server.`));
     }
   }
 

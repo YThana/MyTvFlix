@@ -115,12 +115,11 @@ TV App address: http://192.168.1.8:8801</pre></div>
     </li>
   </ol>
 
-  <h2>Updating</h2>
-  <p>To update the Server, run the install command again, then restart it:</p>
-  <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix
-mytvflix stop
-mytvflix open</code></pre></div>
-  <p>Then update the TV App too, with <code>mytvflix tv install</code> (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
+  <h2 id="update">Updating</h2>
+  <p>When a newer MyTvFlix is out, the settings page shows it at the top, and so do <code>mytvflix status</code> and the Doctor. To update the Server, one command installs it and restarts the Server, keeping your settings, Library and start at login:</p>
+  <div class="code"><pre><code>mytvflix update</code></pre></div>
+  <p class="muted">If it says <em>Unknown command: update</em>, your MyTvFlix is older than this command: run the install command once more, then <code>mytvflix stop</code> and <code>mytvflix open</code>. If npm says <em>EACCES</em> (permission denied), it prints the same command with <code>sudo</code> in front: run that.</p>
+  <p>Then update the TV App on each TV: <strong>Update</strong> next to the TV on the settings page, or <code>mytvflix tv install</code> (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
 
   <h2>Where things are kept</h2>
   <p>The Server keeps its settings, Library and pictures in <code>~/Library/Application Support/MyTvFlix</code> (on Linux, <code>~/.local/share/mytvflix</code>). Your videos are never changed or moved.</p>

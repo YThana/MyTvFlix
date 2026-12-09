@@ -31,6 +31,24 @@ describe("The tray icon script", () => {
     );
   });
 
+  it("offers Update to a newer version, and says once that it is out (#13)", () => {
+    const script = trayScript({ ...options, update: "0.3.0" });
+
+    expect(script).toContain("'Update to MyTvFlix 0.3.0'");
+    expect(script).toMatch(/\$update\.add_Click\(\{ Send 'update' \}\)/);
+    expect(script).toMatch(/ShowBalloonTip\(15000, 'MyTvFlix 0\.3\.0 is out', 'To install it, select Update to MyTvFlix 0\.3\.0 on this icon\.'/);
+    expect(script).toMatch(/add_BalloonTipClicked\(\{ Send 'open' \}\)/);
+    // The notice shows once the icon is there.
+    expect(script.indexOf("ShowBalloonTip")).toBeGreaterThan(script.indexOf("$icon.Visible = $true"));
+  });
+
+  it("has no Update and no notice while this is the latest version", () => {
+    const script = trayScript(options);
+
+    expect(script).not.toContain("Update to");
+    expect(script).not.toContain("ShowBalloonTip");
+  });
+
   it("goes away when the Server has stopped", () => {
     expect(trayScript(options)).toMatch(/Get-Process -Id 4242/);
   });
@@ -70,6 +88,14 @@ describe("The Server and its tray icon", () => {
     tray!.close();
 
     expect(picked).toEqual(["open settings", "quit"]);
+  }, 15_000);
+
+  it("starts the update on Update (#13)", async () => {
+    let tray: ReturnType<typeof startTray> | undefined;
+    await new Promise<void>((resolve) => {
+      tray = startTray({ ...options, update: "0.3.0", command: fakeTray("update"), onOpenSettings: () => {}, onQuit: () => {}, onUpdate: resolve });
+    });
+    await tray!.close();
   }, 15_000);
 
   it("closes the icon when the Server stops", async () => {

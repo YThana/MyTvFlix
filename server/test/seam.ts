@@ -98,6 +98,7 @@ export type RunningServer = {
  * `log` is the recent log the dashboard shows; `autostart` is start at login, behind its switch.
  * `keepAwake` keeps the computer awake while streaming, with a (fake) lock; `keepAwakeSetting` is --[no-]keep-awake.
  * `clock` is what pairing requests expire by (Only approved TVs).
+ * `updates` checks for a newer MyTvFlix (with a fake latest release) and updates the Server.
  */
 export async function startTestServer(
   mediaFolder: string | string[],
@@ -117,6 +118,7 @@ export async function startTestServer(
     doctor,
     tvInstall,
     clock,
+    updates,
   }: {
     settleMs?: number;
     catalogue?: Catalogue;
@@ -132,6 +134,7 @@ export async function startTestServer(
     doctor?: ServerOptions["doctor"];
     tvInstall?: ServerOptions["tvInstall"];
     clock?: ServerOptions["clock"];
+    updates?: ServerOptions["updates"];
   } = {},
 ): Promise<RunningServer> {
   const ownsDataFolder = dataFolder === undefined;
@@ -156,6 +159,7 @@ export async function startTestServer(
     doctor,
     tvInstall,
     clock,
+    updates,
   });
   await server.libraryReady;
   return {

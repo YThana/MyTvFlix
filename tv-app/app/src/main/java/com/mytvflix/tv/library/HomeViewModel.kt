@@ -12,6 +12,7 @@ import com.mytvflix.tv.server.ServerClient
 import com.mytvflix.tv.server.ServerUnreachableException
 import com.mytvflix.tv.server.TitleKind
 import com.mytvflix.tv.server.TitleSummary
+import com.mytvflix.tv.server.versionNotice
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,10 +46,18 @@ sealed interface HomeAction {
     data class OpenSeries(val seriesId: String) : HomeAction
 }
 
-/** Screen logic for the Home screen: the featured banner and the rows from the Server's Home endpoint. */
-class HomeViewModel(private val client: ServerClient) : ViewModel() {
+/**
+ * Screen logic for the Home screen: the featured banner and the rows from the Server's Home endpoint.
+ * Given this TV App's [appVersion], it also asks the Server's version once, for [notice].
+ */
+class HomeViewModel(private val client: ServerClient, private val appVersion: String? = null) : ViewModel() {
     private val _state = MutableStateFlow<HomeState>(HomeState.Loading)
     val state: StateFlow<HomeState> = _state.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+
+    /** Shown under the top bar when this TV App and the Server have different versions (see [versionNotice]). */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
 
     private val _action = MutableStateFlow<HomeAction?>(null)
     val action: StateFlow<HomeAction?> = _action.asStateFlow()
@@ -57,6 +66,15 @@ class HomeViewModel(private val client: ServerClient) : ViewModel() {
 
     init {
         load()
+        if (appVersion != null) {
+            viewModelScope.launch {
+                try {
+                    _notice.value = versionNotice(appVersion, client.serverInfo().version)
+                } catch (e: ServerUnreachableException) {
+                    // Home itself says when the Server can't be reached.
+                }
+            }
+        }
     }
 
     fun tryAgain() = load()
