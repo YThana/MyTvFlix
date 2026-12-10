@@ -51,6 +51,9 @@ export type IntroSource = "chapters" | "audio";
 /** Where the Intro (opening titles) of an Episode Version is, in seconds into the file. */
 export type Intro = { startSeconds: number; endSeconds: number; source: IntroSource };
 
+/** Where the Credits of an Episode Version are, in seconds into the file, and whether a Post-credits scene follows. */
+export type Credits = { startSeconds: number; endSeconds: number; postCreditsScene: boolean; source: IntroSource };
+
 export type EpisodeRow = { id: string; seriesId: string; season: number; episode: number };
 
 /** What can be played and has Watch Progress: a Movie or an Episode. */
@@ -218,6 +221,17 @@ CREATE TABLE IF NOT EXISTS intros (
   start_seconds REAL,
   end_seconds   REAL,
   source        TEXT NOT NULL CHECK (source IN ('chapters', 'audio'))
+);
+-- Where each Episode Version's Credits are (see intros.ts), for the file as it was when checked.
+-- start_seconds and end_seconds are NULL when checked and no Credits could be found.
+CREATE TABLE IF NOT EXISTS credits (
+  version_id         TEXT PRIMARY KEY,
+  size               INTEGER NOT NULL,
+  modified_at        INTEGER NOT NULL,
+  start_seconds      REAL,
+  end_seconds        REAL,
+  post_credits_scene INTEGER NOT NULL DEFAULT 0,
+  source             TEXT NOT NULL CHECK (source IN ('chapters', 'audio'))
 );
 CREATE TABLE IF NOT EXISTS subtitle_timing (
   version_id TEXT PRIMARY KEY,
@@ -403,6 +417,55 @@ export class LibraryStore {
   /** Forgets every check that found no Intro, so those Versions are checked again. */
   forgetIntrosNotFound(): void {
     this.db.prepare("DELETE FROM intros WHERE start_seconds IS NULL").run();
+  }
+
+  // ---- Credits ----
+
+  /**
+   * The Version's Credits: undefined when it has not been checked (or the file changed since),
+   * null when it was checked and none were found.
+   */
+  credits(version: Pick<VersionRow, "id" | "size" | "modifiedAt">): Credits | null | undefined {
+    const row = this.db
+      .prepare("SELECT start_seconds, end_seconds, post_credits_scene, source FROM credits WHERE version_id = ? AND size = ? AND modified_at = ?")
+      .get(version.id, version.size, version.modifiedAt) as
+      | { start_seconds: number | null; end_seconds: number | null; post_credits_scene: number; source: IntroSource }
+      | undefined;
+    if (!row) return undefined;
+    if (row.start_seconds === null || row.end_seconds === null) return null;
+    return {
+      startSeconds: row.start_seconds,
+      endSeconds: row.end_seconds,
+      postCreditsScene: row.post_credits_scene === 1,
+      source: row.source,
+    };
+  }
+
+  /** Saves what checking the Version for its Credits found: [credits], or none (null) found by [source]. */
+  saveCredits(
+    version: Pick<VersionRow, "id" | "size" | "modifiedAt">,
+    credits: Credits | null,
+    source: IntroSource = credits?.source ?? "audio",
+  ): void {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO credits (version_id, size, modified_at, start_seconds, end_seconds, post_credits_scene, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        version.id,
+        version.size,
+        version.modifiedAt,
+        credits?.startSeconds ?? null,
+        credits?.endSeconds ?? null,
+        credits?.postCreditsScene ? 1 : 0,
+        credits?.source ?? source,
+      );
+  }
+
+  /** Forgets every check that found no Credits, so those Versions are checked again. */
+  forgetCreditsNotFound(): void {
+    this.db.prepare("DELETE FROM credits WHERE start_seconds IS NULL").run();
   }
 
   // ---- Library status ----

@@ -590,6 +590,7 @@ function framePictureUrl(store: LibraryStore, title: TitleRow): string | null {
 }
 
 function versionJson(store: LibraryStore, v: VersionRow, intros: IntroFinder) {
+  const credits = v.episodeId ? store.credits(v) : undefined;
   return {
     id: v.id,
     fileName: v.fileName,
@@ -610,6 +611,9 @@ function versionJson(store: LibraryStore, v: VersionRow, intros: IntroFinder) {
     subtitleOffsetMs: store.subtitleOffsetMs(v.id),
     intro: introJson(store, v),
     introStatus: intros.statusOf(v),
+    credits: credits ? { startSeconds: credits.startSeconds, endSeconds: credits.endSeconds } : null,
+    creditsStatus: intros.creditsStatusOf(v),
+    postCreditsScene: credits?.postCreditsScene ?? false,
   };
 }
 

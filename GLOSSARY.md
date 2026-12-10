@@ -51,7 +51,15 @@ _Avoid_: part, chapter
 
 **Intro**:
 The opening titles and theme song of an Episode, which the player offers to skip. Found from a chapter named like one in the file, or else from the sound an Episode shares with others of its Season.
-_Avoid_: opening, title sequence, credits
+_Avoid_: opening, title sequence
+
+**Credits**:
+The closing credits at the end of an Episode, where the player offers the next Episode. Found from a chapter named like them in the file, or else from the sound an Episode shares with others of its Season.
+_Avoid_: outro, ending, end titles
+
+**Post-credits scene**:
+A unique scene playing after an Episode's Credits. The TV App tells the viewer it is there, offers to skip to it, and never skips past it with auto-play.
+_Avoid_: stinger, tag, epilogue, mid-credits
 
 ## Presentation
 

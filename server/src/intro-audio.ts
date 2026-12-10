@@ -32,8 +32,26 @@ const MIN_ALIKE_SHARE = 0.5;
 /** An Intro lasts at least, and at most, this long (Better Call Saul's is 13 s; Band of Brothers' 2.5 minutes). */
 export const MIN_INTRO_SECONDS = 10;
 export const MAX_INTRO_SECONDS = 150;
+/** Credits last at least, and at most, this long. */
+export const MIN_CREDITS_SECONDS = 10;
+export const MAX_CREDITS_SECONDS = 300;
+/** A unique stretch of sound after the Credits at least this long counts as a Post-credits scene. */
+export const POST_CREDITS_MIN_SECONDS = 15;
+/** Minimum shared stretch considered when checking whether sound after Credits is shared with other Episodes. */
+const MIN_SHARED_AFTER_SECONDS = 5;
+/** At least this share of [POST_CREDITS_MIN_SECONDS] after the Credits must be non-silent to count as a scene. */
+const MIN_POST_CREDITS_SOUND_SECONDS = 4;
 /** Time shifts tried before giving other work a turn. */
 const SHIFTS_PER_TURN = 400;
+
+export type SpanLimits = { minSeconds: number; maxSeconds: number };
+const INTRO_LIMITS: SpanLimits = { minSeconds: MIN_INTRO_SECONDS, maxSeconds: MAX_INTRO_SECONDS };
+
+/** FFT bin where each band starts (the last entry is where the last band ends), log-spaced. */
+const BAND_EDGES: readonly number[] = Array.from({ length: BANDS + 1 }, (_, b) =>
+  Math.round((LOW_HZ * Math.pow(HIGH_HZ / LOW_HZ, b / BANDS)) / (SAMPLE_RATE / WINDOW)),
+);
+const HANN_WINDOW = new Float64Array(WINDOW).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (WINDOW - 1)));
 
 export type Fingerprint = {
   /** One value per [STEP_SECONDS]. */
@@ -52,8 +70,6 @@ export function fingerprint(samples: Int16Array): Fingerprint {
   const count = samples.length < WINDOW ? 0 : Math.floor((samples.length - WINDOW) / HOP) + 1;
   const values = new Uint32Array(count);
   const silent = new Uint8Array(count);
-  const edges = bandEdges();
-  const hann = new Float64Array(WINDOW).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (WINDOW - 1)));
   const re = new Float64Array(WINDOW);
   const im = new Float64Array(WINDOW);
   const energies = new Float64Array(BANDS);
@@ -63,14 +79,14 @@ export function fingerprint(samples: Int16Array): Fingerprint {
     for (let i = 0; i < WINDOW; i++) {
       const s = samples[offset + i]!;
       power += s * s;
-      re[i] = s * hann[i]!;
+      re[i] = s * HANN_WINDOW[i]!;
       im[i] = 0;
     }
     silent[n] = Math.sqrt(power / WINDOW) < SILENCE_RMS ? 1 : 0;
     fft(re, im);
     for (let b = 0; b < BANDS; b++) {
       let energy = 0;
-      for (let k = edges[b]!; k < edges[b + 1]!; k++) energy += re[k]! * re[k]! + im[k]! * im[k]!;
+      for (let k = BAND_EDGES[b]!; k < BAND_EDGES[b + 1]!; k++) energy += re[k]! * re[k]! + im[k]! * im[k]!;
       energies[b] = energy;
     }
     let value = 0;
@@ -81,23 +97,74 @@ export function fingerprint(samples: Int16Array): Fingerprint {
 }
 
 /**
- * The longest stretch of sound the two fingerprints share, between [MIN_INTRO_SECONDS] and
- * [MAX_INTRO_SECONDS] long, or undefined when they share none.
+ * The longest stretch of sound the two fingerprints share within [limits] (default: Intro limits),
+ * or undefined when they share none.
  */
-export function sharedSpan(a: Fingerprint, b: Fingerprint): SharedSpan | undefined {
+export function sharedSpan(a: Fingerprint, b: Fingerprint, limits: SpanLimits = INTRO_LIMITS): SharedSpan | undefined {
+  const minWindows = Math.ceil(limits.minSeconds / STEP_SECONDS);
+  if (a.values.length < minWindows || b.values.length < minWindows) return undefined;
   let best: Run | undefined;
-  for (let shift = -(b.values.length - 1); shift < a.values.length; shift++) best = longer(best, longestAlikeRun(a, b, shift));
+  const fromShift = -(b.values.length - minWindows);
+  const toShift = a.values.length - minWindows;
+  for (let shift = fromShift; shift <= toShift; shift++) {
+    best = longer(best, longestAlikeRun(a, b, shift, limits));
+  }
   return best && toSpans(best);
 }
 
 /** [sharedSpan], giving other work (streaming to the TV) a turn every few hundred time shifts. */
-export async function findSharedSpan(a: Fingerprint, b: Fingerprint): Promise<SharedSpan | undefined> {
+export async function findSharedSpan(a: Fingerprint, b: Fingerprint, limits: SpanLimits = INTRO_LIMITS): Promise<SharedSpan | undefined> {
+  const minWindows = Math.ceil(limits.minSeconds / STEP_SECONDS);
+  if (a.values.length < minWindows || b.values.length < minWindows) return undefined;
   let best: Run | undefined;
-  for (let shift = -(b.values.length - 1); shift < a.values.length; shift++) {
-    best = longer(best, longestAlikeRun(a, b, shift));
+  const fromShift = -(b.values.length - minWindows);
+  const toShift = a.values.length - minWindows;
+  for (let shift = fromShift; shift <= toShift; shift++) {
+    best = longer(best, longestAlikeRun(a, b, shift, limits));
     if (shift % SHIFTS_PER_TURN === 0) await new Promise((resolve) => setImmediate(resolve));
   }
   return best && toSpans(best);
+}
+
+/**
+ * Whether [own] (a tail fingerprint starting at [tailStartSeconds]) has a Post-credits scene after
+ * [creditsEndSeconds]: at least [POST_CREDITS_MIN_SECONDS] of non-silent audio not shared with [partners].
+ */
+export async function hasPostCreditsScene(
+  own: Fingerprint,
+  tailStartSeconds: number,
+  creditsEndSeconds: number,
+  partners: Fingerprint[],
+): Promise<boolean> {
+  const afterIndex = Math.max(0, Math.round((creditsEndSeconds - tailStartSeconds) / STEP_SECONDS));
+  if (afterIndex >= own.values.length) return false;
+  const silent = own.silent.subarray(afterIndex);
+  let lastSound = -1;
+  let soundCount = 0;
+  for (let i = 0; i < silent.length; i++) {
+    if (!silent[i]) {
+      lastSound = i;
+      soundCount++;
+    }
+  }
+  const activeSeconds = (lastSound + 1) * STEP_SECONDS;
+  const soundSeconds = soundCount * STEP_SECONDS;
+  if (activeSeconds < POST_CREDITS_MIN_SECONDS || soundSeconds < MIN_POST_CREDITS_SOUND_SECONDS) return false;
+
+  const trimmed: Fingerprint = {
+    values: own.values.subarray(afterIndex, afterIndex + lastSound + 1),
+    silent: own.silent.subarray(afterIndex, afterIndex + lastSound + 1),
+  };
+  for (const partner of partners) {
+    const shared = await findSharedSpan(trimmed, partner, {
+      minSeconds: MIN_SHARED_AFTER_SECONDS,
+      maxSeconds: MAX_CREDITS_SECONDS,
+    });
+    if (shared && activeSeconds - (shared.a.endSeconds - shared.a.startSeconds) < POST_CREDITS_MIN_SECONDS) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** A stretch of [b], from index [first] to [last], alike [a] at [shift] (index in a minus index in b). */
@@ -119,8 +186,8 @@ function toSpans({ shift, first, last }: Run): SharedSpan {
   };
 }
 
-/** The longest stretch of [b] that is alike [a] at [shift], within the Intro limits. */
-function longestAlikeRun(a: Fingerprint, b: Fingerprint, shift: number): Run | undefined {
+/** The longest stretch of [b] that is alike [a] at [shift], within [limits]. */
+function longestAlikeRun(a: Fingerprint, b: Fingerprint, shift: number, limits: SpanLimits): Run | undefined {
   const maxGap = Math.round(MAX_GAP_SECONDS / STEP_SECONDS);
   const from = Math.max(0, -shift);
   const to = Math.min(b.values.length, a.values.length - shift);
@@ -132,7 +199,7 @@ function longestAlikeRun(a: Fingerprint, b: Fingerprint, shift: number): Run | u
     if (first < 0) return;
     const seconds = (last - first + 1) * STEP_SECONDS;
     const share = alike / (last - first + 1);
-    if (seconds >= MIN_INTRO_SECONDS && seconds <= MAX_INTRO_SECONDS && share >= MIN_ALIKE_SHARE) {
+    if (seconds >= limits.minSeconds && seconds <= limits.maxSeconds && share >= MIN_ALIKE_SHARE) {
       if (!best || last - first > best.last - best.first) best = { shift, first, last };
     }
   };
@@ -160,14 +227,6 @@ function bitsDiffering(x: number, y: number): number {
   v = v - ((v >>> 1) & 0x55555555);
   v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
   return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
-}
-
-/** FFT bin where each band starts (the last entry is where the last band ends), log-spaced. */
-function bandEdges(): number[] {
-  const binHz = SAMPLE_RATE / WINDOW;
-  return Array.from({ length: BANDS + 1 }, (_, b) =>
-    Math.round((LOW_HZ * Math.pow(HIGH_HZ / LOW_HZ, b / BANDS)) / binHz),
-  );
 }
 
 /** In-place radix-2 FFT; the length must be a power of two. */

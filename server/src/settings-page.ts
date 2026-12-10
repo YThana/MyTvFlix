@@ -866,9 +866,9 @@ async function refreshStatus() {
     const total = intros.done + intros.queued;
     $("intros").hidden = total === 0;
     $("intros").textContent = intros.queued > 0
-      ? "Finding intros (Skip intro): " + intros.done + " of " + total + " Episodes" +
+      ? "Finding intros and credits: " + intros.done + " of " + total + " Episodes" +
         (intros.checking ? ", now " + intros.checking.seriesTitle + " S" + intros.checking.season + "E" + intros.checking.episode : "") + "…"
-      : "Intros found for every Episode that can have one (Skip intro).";
+      : "Intros and credits found for every Episode that can have them.";
     $("unreadable-section").hidden = status.unreadableFiles.length === 0;
     fillTable($("unreadable"), status.unreadableFiles.map((f) => [[f.path, true]]));
     $("unmatched-section").hidden = status.unmatchedFiles.length === 0;

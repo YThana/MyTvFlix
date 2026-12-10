@@ -1,33 +1,54 @@
-// Intros: finds where each Episode's Intro (opening titles) is, so the TV App can offer Skip intro.
+// Intros and Credits: finds where each Episode's Intro (opening titles) and Credits (and any
+// Post-credits scene) are, so the TV App can offer Skip intro and Next episode at the Credits.
 //
 // Each Episode Version is checked once (again only if its file changes), in the background after
 // a scan, one file at a time so streaming to the TV is not held up:
-// 1. A chapter named like an Intro in the file ("Intro", "Opening", "OP", ...) is the Intro.
+// 1. A chapter named like an Intro ("Intro", "Opening", "OP", ...) or Credits ("Credits", "End
+//    Credits", "Ending", "ED", "Outro", "Closing Credits") is used first.
 // 2. Otherwise its sound is compared with up to four other Episodes of the same Season
-//    (intro-audio.ts): the stretch it shares with them is the Intro. A Season with only one
-//    Episode is left unchecked until another one arrives.
+//    (intro-audio.ts): the stretch it shares with them in the opening minutes is the Intro, and
+//    in the closing minutes is the Credits. A unique stretch of sound after the Credits lasting
+//    at least 15 s is a Post-credits scene. A Season with only one Episode is left waiting until
+//    another one arrives.
 import { execFile, type ChildProcess } from "node:child_process";
 import { messageOf } from "./errors.js";
-import { fingerprint, findSharedSpan, SAMPLE_RATE, type Fingerprint, type Span } from "./intro-audio.js";
-import type { Intro, LibraryStore, VersionRow } from "./library-store.js";
+import {
+  fingerprint,
+  findSharedSpan,
+  hasPostCreditsScene,
+  MAX_CREDITS_SECONDS,
+  MIN_CREDITS_SECONDS,
+  POST_CREDITS_MIN_SECONDS,
+  SAMPLE_RATE,
+  type Fingerprint,
+  type SharedSpan,
+  type Span,
+} from "./intro-audio.js";
+import type { Credits, Intro, LibraryStore, VersionRow } from "./library-store.js";
 import { ffmpegBinary } from "./probe.js";
 
 /** How far into an Episode its Intro is looked for (and at most half of it). */
 const SEARCH_SECONDS = 600;
+/** How far from the end of an Episode its Credits are looked for (and at most a third of it). */
+const CREDITS_SEARCH_SECONDS = 600;
+const CREDITS_LIMITS = { minSeconds: MIN_CREDITS_SECONDS, maxSeconds: MAX_CREDITS_SECONDS };
 /** How many other Episodes each Episode is compared with, nearest first. */
 const PARTNERS = 4;
-/** Two Intros found in one Episode agree when both ends are this close. */
+/** Two spans found in one Episode agree when both ends are this close. */
 const AGREE_SECONDS = 2;
 /**
- * Changed whenever finding Intros by their sound gets better: Episodes checked by an earlier way in
- * which none was found are checked again (Intros already found are kept).
+ * Changed whenever finding Intros or Credits by their sound gets better: Episodes checked by an
+ * earlier way in which none was found are checked again (those already found are kept).
  */
 export const INTRO_FINDER_VERSION = "2";
 const VERSION_SETTING = "intro-finder-version";
+export const CREDITS_FINDER_VERSION = "1";
+const CREDITS_VERSION_SETTING = "credits-finder-version";
 
-/** A chapter this short or long is not an Intro. */
+/** A chapter this short or long is not an Intro (or Credits). */
 const MIN_CHAPTER_SECONDS = 5;
 const MAX_CHAPTER_SECONDS = 300;
+const MAX_CREDITS_CHAPTER_SECONDS = 600;
 
 export type Chapter = { startSeconds: number; endSeconds: number; title: string | null };
 
@@ -59,6 +80,29 @@ export function chapterIntro(chapters: Chapter[]): Intro | undefined {
       c.endSeconds - c.startSeconds <= MAX_CHAPTER_SECONDS,
   );
   return intro && { startSeconds: intro.startSeconds, endSeconds: intro.endSeconds, source: "chapters" };
+}
+
+/**
+ * The chapter named like Credits ("Credits", "End Credits", "Ending", "ED", "Outro", "Closing
+ * Credits"), if there is one of a believable length in the second half of the Episode. Anything
+ * lasting at least [POST_CREDITS_MIN_SECONDS] after it counts as a Post-credits scene.
+ */
+export function chapterCredits(chapters: Chapter[], durationSeconds?: number | null): Credits | undefined {
+  const maxChapterEnd = chapters.reduce((max, c) => Math.max(max, c.endSeconds), 0);
+  const totalDuration = Math.max(durationSeconds ?? 0, maxChapterEnd);
+  const matches = chapters.filter(
+    (c) =>
+      c.title !== null &&
+      !/\b(opening|intro|introduction|main titles?|title sequence)\b/i.test(c.title) &&
+      (/\b(credits|ending|outro)\b/i.test(c.title) || /^ed\s*\d*$/i.test(c.title)) &&
+      c.endSeconds - c.startSeconds >= MIN_CHAPTER_SECONDS &&
+      c.endSeconds - c.startSeconds <= MAX_CREDITS_CHAPTER_SECONDS &&
+      (totalDuration <= 0 || c.startSeconds >= totalDuration / 2),
+  );
+  const match = matches[matches.length - 1];
+  if (!match) return undefined;
+  const postCreditsScene = totalDuration > 0 && totalDuration - match.endSeconds >= POST_CREDITS_MIN_SECONDS;
+  return { startSeconds: match.startSeconds, endSeconds: match.endSeconds, postCreditsScene, source: "chapters" };
 }
 
 /**
@@ -100,7 +144,9 @@ export type IntroSummary = {
   waiting: number;
 };
 
-/** Checks Episode Versions for their Intro in the background; one run at a time. */
+type TailFingerprint = { fingerprint: Fingerprint; startSeconds: number };
+
+/** Checks Episode Versions for their Intro and Credits in the background; one run at a time. */
 export class IntroFinder {
   private running: Promise<void> | undefined;
   private runAgain = false;
@@ -110,6 +156,8 @@ export class IntroFinder {
   private checkingId: string | undefined;
   /** Versions found alone in their Season (with no Intro chapter) on the last run. */
   private waiting = new Set<string>();
+  /** Versions found alone in their Season (with no Credits chapter) on the last run. */
+  private waitingCredits = new Set<string>();
 
   constructor(private readonly store: LibraryStore) {}
 
@@ -123,10 +171,31 @@ export class IntroFinder {
     return this.waiting.has(version.id) ? "waiting" : "queued";
   }
 
+  /** Where [version] is in finding its Credits; null for a Movie's. */
+  creditsStatusOf(version: VersionRow): IntroStatus | null {
+    if (!version.episodeId) return null;
+    const credits = this.store.credits(version);
+    if (credits) return "found";
+    if (credits === null) return "none";
+    if (version.id === this.checkingId) return "checking";
+    return this.waitingCredits.has(version.id) ? "waiting" : "queued";
+  }
+
+  /** Combined status of finding both Intro and Credits for [version]; null for a Movie's. */
+  private overallStatusOf(version: VersionRow): IntroStatus | null {
+    const intro = this.statusOf(version);
+    const credits = this.creditsStatusOf(version);
+    if (!intro || !credits) return intro ?? credits;
+    if (intro === "checking" || credits === "checking") return "checking";
+    if (intro === "queued" || credits === "queued") return "queued";
+    if (intro === "waiting" || credits === "waiting") return "waiting";
+    return intro === "found" || credits === "found" ? "found" : "none";
+  }
+
   summary(): IntroSummary {
     const summary: IntroSummary = { checking: null, queued: 0, done: 0, waiting: 0 };
     for (const version of this.store.allVersions()) {
-      const status = this.statusOf(version);
+      const status = this.overallStatusOf(version);
       if (status === "found" || status === "none") summary.done++;
       else if (status === "waiting") summary.waiting++;
       else if (status) summary.queued++;
@@ -174,6 +243,10 @@ export class IntroFinder {
       this.store.forgetIntrosNotFound();
       this.store.saveSetting(VERSION_SETTING, INTRO_FINDER_VERSION);
     }
+    if (this.store.setting(CREDITS_VERSION_SETTING) !== CREDITS_FINDER_VERSION) {
+      this.store.forgetCreditsNotFound();
+      this.store.saveSetting(CREDITS_VERSION_SETTING, CREDITS_FINDER_VERSION);
+    }
     const seasons = new Map<string, EpisodeVersion[]>();
     for (const version of this.store.allVersions()) {
       const episode = version.episodeId ? this.store.episode(version.episodeId) : undefined;
@@ -185,7 +258,9 @@ export class IntroFinder {
     }
     for (const episodes of seasons.values()) {
       if (this.closed) return;
-      const unchecked = episodes.filter((e) => this.store.intro(e.version) === undefined);
+      const unchecked = episodes.filter(
+        (e) => this.store.intro(e.version) === undefined || this.store.credits(e.version) === undefined,
+      );
       if (unchecked.length > 0) await this.checkSeason(unchecked, episodes);
     }
   }
@@ -200,12 +275,26 @@ export class IntroFinder {
       }
       return print;
     };
+    const tailFingerprints = new Map<string, Promise<TailFingerprint | undefined>>();
+    const tailFingerprintOf = (v: VersionRow) => {
+      let print = tailFingerprints.get(v.id);
+      if (!print) {
+        print = this.readTailFingerprint(v);
+        tailFingerprints.set(v.id, print);
+      }
+      return print;
+    };
+    // Symmetric pair caches: comparing A with B gives both A's span and B's span, so B with A
+    // reuses it instead of running the full shift scan twice.
+    const introPairs = new Map<string, SharedSpan | undefined>();
+    const creditsPairs = new Map<string, SharedSpan | undefined>();
+
     for (const item of unchecked) {
       if (this.closed) return;
       const { version } = item;
       this.checkingId = version.id;
       try {
-        await this.check(item, season, fingerprintOf);
+        await this.check(item, season, fingerprintOf, tailFingerprintOf, introPairs, creditsPairs);
       } finally {
         this.checkingId = undefined;
       }
@@ -216,36 +305,109 @@ export class IntroFinder {
     item: EpisodeVersion,
     season: EpisodeVersion[],
     fingerprintOf: (v: VersionRow) => Promise<Fingerprint | undefined>,
+    tailFingerprintOf: (v: VersionRow) => Promise<TailFingerprint | undefined>,
+    introPairs: Map<string, SharedSpan | undefined>,
+    creditsPairs: Map<string, SharedSpan | undefined>,
   ): Promise<void> {
     const { version } = item;
-    const fromChapters = chapterIntro(await this.readChapters(version));
+    const needIntro = this.store.intro(version) === undefined;
+    const needCredits = this.store.credits(version) === undefined;
+    if (!needIntro && !needCredits) return;
+
+    const chapters = await this.readChapters(version);
     if (this.closed) return;
-    if (fromChapters) {
-      this.store.saveIntro(version, fromChapters);
-      return;
+
+    let introResult: { value: Intro | null; source: "chapters" | "audio" } | undefined;
+    if (needIntro) {
+      introResult = await this.findIntro(item, season, chapters, fingerprintOf, introPairs);
+      if (this.closed) return;
     }
+
+    let creditsResult: { value: Credits | null; source: "chapters" | "audio" } | undefined;
+    if (needCredits) {
+      creditsResult = await this.findCredits(item, season, chapters, tailFingerprintOf, creditsPairs);
+      if (this.closed) return;
+    }
+
+    if (introResult) this.store.saveIntro(version, introResult.value, introResult.source);
+    if (creditsResult) this.store.saveCredits(version, creditsResult.value, creditsResult.source);
+  }
+
+  private async findIntro(
+    item: EpisodeVersion,
+    season: EpisodeVersion[],
+    chapters: Chapter[],
+    fingerprintOf: (v: VersionRow) => Promise<Fingerprint | undefined>,
+    pairCache: Map<string, SharedSpan | undefined>,
+  ): Promise<{ value: Intro | null; source: "chapters" | "audio" } | undefined> {
+    const { version } = item;
+    const fromChapters = chapterIntro(chapters);
+    if (fromChapters) return { value: fromChapters, source: "chapters" };
     const partners = partnersOf(item, season);
     if (partners.length === 0) {
       this.waiting.add(version.id); // Nothing to compare with yet.
-      return;
+      return undefined;
     }
     this.waiting.delete(version.id);
     const own = await fingerprintOf(version);
-    if (this.closed) return;
-    if (!own) {
-      this.store.saveIntro(version, null, "audio");
-      return;
-    }
+    if (this.closed) return undefined;
+    if (!own) return { value: null, source: "audio" };
     const spans: Span[] = [];
     for (const partner of partners) {
       const other = await fingerprintOf(partner.version);
-      if (this.closed) return;
-      const shared = other && (await findSharedSpan(own, other));
-      if (shared) spans.push(shared.a);
+      if (this.closed) return undefined;
+      if (!other) continue;
+      const span = await cachedPairSpan(pairCache, version.id, partner.version.id, () => findSharedSpan(own, other));
+      if (span) spans.push(span);
     }
-    if (this.closed) return;
+    if (this.closed) return undefined;
     const span = agreedSpan(spans);
-    this.store.saveIntro(version, span ? { ...span, source: "audio" } : null, "audio");
+    return { value: span ? { ...span, source: "audio" } : null, source: "audio" };
+  }
+
+  private async findCredits(
+    item: EpisodeVersion,
+    season: EpisodeVersion[],
+    chapters: Chapter[],
+    tailFingerprintOf: (v: VersionRow) => Promise<TailFingerprint | undefined>,
+    pairCache: Map<string, SharedSpan | undefined>,
+  ): Promise<{ value: Credits | null; source: "chapters" | "audio" } | undefined> {
+    const { version } = item;
+    const fromChapters = chapterCredits(chapters, version.durationSeconds);
+    if (fromChapters) return { value: fromChapters, source: "chapters" };
+    const partners = partnersOf(item, season);
+    if (partners.length === 0) {
+      this.waitingCredits.add(version.id); // Nothing to compare with yet.
+      return undefined;
+    }
+    this.waitingCredits.delete(version.id);
+    const own = await tailFingerprintOf(version);
+    if (this.closed) return undefined;
+    if (!own) return { value: null, source: "audio" };
+    const spans: Span[] = [];
+    const partnerPrints: Fingerprint[] = [];
+    for (const partner of partners) {
+      const other = await tailFingerprintOf(partner.version);
+      if (this.closed) return undefined;
+      if (!other) continue;
+      partnerPrints.push(other.fingerprint);
+      const span = await cachedPairSpan(pairCache, version.id, partner.version.id, async () => {
+        const shared = await findSharedSpan(own.fingerprint, other.fingerprint, CREDITS_LIMITS);
+        return (
+          shared && {
+            a: { startSeconds: round(own.startSeconds + shared.a.startSeconds), endSeconds: round(own.startSeconds + shared.a.endSeconds) },
+            b: { startSeconds: round(other.startSeconds + shared.b.startSeconds), endSeconds: round(other.startSeconds + shared.b.endSeconds) },
+          }
+        );
+      });
+      if (span) spans.push(span);
+    }
+    if (this.closed) return undefined;
+    const span = agreedSpan(spans);
+    if (!span) return { value: null, source: "audio" };
+    const postCreditsScene = await hasPostCreditsScene(own.fingerprint, own.startSeconds, span.endSeconds, partnerPrints);
+    if (this.closed) return undefined;
+    return { value: { ...span, postCreditsScene, source: "audio" }, source: "audio" };
   }
 
   private async readChapters(version: VersionRow): Promise<ReturnType<typeof parseChapters>> {
@@ -273,9 +435,28 @@ export class IntroFinder {
       if (!this.closed) console.warn(`Can't read the sound of ${version.path} to find its Intro: ${stderr.toString().trim() || messageOf(error)}`);
       return undefined;
     }
-    // Copied first when ffmpeg's output does not start on a two-byte boundary of its buffer.
-    const bytes = stdout.byteOffset % 2 === 0 ? stdout : Buffer.from(Uint8Array.from(stdout));
-    return fingerprint(new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 2)));
+    return fingerprintPcm(stdout);
+  }
+
+  private async readTailFingerprint(version: VersionRow): Promise<TailFingerprint | undefined> {
+    const ffmpeg = ffmpegBinary();
+    if (!ffmpeg || !version.durationSeconds || version.durationSeconds <= 0) return undefined;
+    const tailSeconds = Math.min(CREDITS_SEARCH_SECONDS, version.durationSeconds / 3);
+    const startSeconds = Math.max(0, version.durationSeconds - tailSeconds);
+    const { error, stdout, stderr } = await this.run(
+      ffmpeg,
+      [
+        "-hide_banner", "-loglevel", "error", "-nostdin",
+        "-ss", startSeconds.toFixed(2), "-i", version.absolutePath,
+        "-vn", "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "s16le", "-",
+      ],
+      120_000,
+    );
+    if (error || stdout.length < 2) {
+      if (!this.closed) console.warn(`Can't read the sound of ${version.path} to find its Credits: ${stderr.toString().trim() || messageOf(error)}`);
+      return undefined;
+    }
+    return { fingerprint: fingerprintPcm(stdout), startSeconds };
   }
 
   private run(file: string, args: string[], timeout: number): Promise<{ error: Error | null; stdout: Buffer; stderr: Buffer }> {
@@ -304,4 +485,35 @@ function partnersOf(item: EpisodeVersion, season: EpisodeVersion[]): EpisodeVers
   return [...byEpisode.values()]
     .sort((x, y) => Math.abs(x.episode - item.episode) - Math.abs(y.episode - item.episode) || x.episode - y.episode)
     .slice(0, PARTNERS);
+}
+
+function fingerprintPcm(stdout: Buffer): Fingerprint {
+  // Copied first when ffmpeg's output does not start on a two-byte boundary of its buffer.
+  const bytes = stdout.byteOffset % 2 === 0 ? stdout : Buffer.from(Uint8Array.from(stdout));
+  return fingerprint(new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 2)));
+}
+
+function round(seconds: number): number {
+  return Math.round(seconds * 10) / 10;
+}
+
+/**
+ * Looks up or computes the shared span between [idA] and [idB], caching in canonical id order so
+ * comparing (B, A) later reuses the reverse span from (A, B) without scanning again.
+ */
+async function cachedPairSpan(
+  cache: Map<string, SharedSpan | undefined>,
+  idA: string,
+  idB: string,
+  compute: () => Promise<SharedSpan | undefined>,
+): Promise<Span | undefined> {
+  const ordered = idA < idB;
+  const key = ordered ? `${idA}\n${idB}` : `${idB}\n${idA}`;
+  if (cache.has(key)) {
+    const cached = cache.get(key);
+    return ordered ? cached?.a : cached?.b;
+  }
+  const result = await compute();
+  cache.set(key, result ? (ordered ? result : { a: result.b, b: result.a }) : undefined);
+  return result?.a;
 }

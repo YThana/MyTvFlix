@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -139,8 +140,8 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
     var panelButton by remember { mutableStateOf<View?>(null) }
     /** Whether the player controls are on screen (Media3 shows and hides them). */
     var controlsShown by remember { mutableStateOf(false) }
-    /** Skip intro shows while the Intro plays, unless a panel, message or the next-Episode countdown is up. */
-    val skipIntroShown = { state.skipIntro && menu == null && state.error == null && state.nextEpisode == null }
+    /** Skip intro shows while the Intro plays, unless a panel, message or the next-Episode overlay is up. */
+    val skipIntroShown = { state.skipIntro && menu == null && state.error == null && state.nextEpisode == null && state.creditsPrompt == null }
     /** OK with the controls hidden, during the Intro: play on from its end. */
     val skipIntro = {
         skipIntroShown().also { shown -> if (shown) viewModel.skipIntro()?.let { playerView?.player?.seekTo(it) } }
@@ -314,7 +315,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
                     setControllerVisibilityListener(
                         PlayerView.ControllerVisibilityListener { visibility ->
                             controlsShown = visibility == View.VISIBLE
-                            val overlayShown = menu != null || state.error != null || state.nextEpisode != null
+                            val overlayShown = menu != null || state.error != null || state.nextEpisode != null || state.creditsPrompt != null
                             if (visibility != View.VISIBLE && !overlayShown && !hasFocus()) requestFocus()
                         },
                     )
@@ -391,6 +392,21 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
 
         if (skipIntroShown()) SkipIntroButton(okSkips = !controlsShown, controlsShown = controlsShown)
 
+        state.creditsPrompt?.takeIf { menu == null && state.error == null && state.nextEpisode == null }?.let { prompt ->
+            CreditsOverlay(
+                prompt,
+                onNextEpisode = viewModel::playNextEpisodeNow,
+                onSkipToScene = {
+                    viewModel.skipToPostCreditsScene()?.let { playerView?.player?.seekTo(it) }
+                    playerView?.requestFocus()
+                },
+                onWatchCredits = {
+                    viewModel.watchCredits()
+                    playerView?.requestFocus()
+                },
+            )
+        }
+
         state.nextEpisode?.let { countdown ->
             NextEpisodeOverlay(
                 countdown,
@@ -458,6 +474,61 @@ private fun NextEpisodeOverlay(countdown: NextEpisodeCountdown, onPlayNow: () ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.keepDpadFocusInside()) {
                 PrimaryButton(onClick = onPlayNow, modifier = Modifier.focusRequester(playNow)) { PlayLabel("Play now") }
                 SecondaryButton("Cancel", onClick = onCancel)
+            }
+        }
+    }
+}
+
+/**
+ * Corner panel shown when an Episode's Credits start:
+ * - Without a Post-credits scene: "Next episode in 10 seconds", with Next episode (focused) and Watch credits.
+ * - With a Post-credits scene: "There's a scene after the credits" (no countdown), with Skip to scene
+ *   (focused), Next episode (when there is one) and Watch credits. Back dismisses it too.
+ */
+@Composable
+private fun CreditsOverlay(
+    prompt: CreditsPrompt,
+    onNextEpisode: () -> Unit,
+    onSkipToScene: () -> Unit,
+    onWatchCredits: () -> Unit,
+) {
+    val primaryFocus = remember { FocusRequester() }
+    LaunchedEffect(prompt.postCreditsScene) { primaryFocus.requestFocusIfShown() }
+    BackHandler(onBack = onWatchCredits)
+    Box(modifier = Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomEnd) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 420.dp)
+                .background(SurfaceColor.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                .padding(24.dp),
+        ) {
+            Text(prompt.message, style = MaterialTheme.typography.titleLarge, color = OnBackground)
+            prompt.episode?.let { episode ->
+                val label = "S${episode.season} · E${episode.episode}  ${episode.displayName}"
+                Text(
+                    if (prompt.postCreditsScene) "Next: $label" else label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                )
+            } ?: Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.keepDpadFocusInside()) {
+                if (prompt.postCreditsScene) {
+                    PrimaryButton(onClick = onSkipToScene, modifier = Modifier.focusRequester(primaryFocus)) {
+                        Text("Skip to scene", style = MaterialTheme.typography.titleSmall)
+                    }
+                    if (prompt.episode != null) {
+                        SecondaryButton("Next episode", onClick = onNextEpisode)
+                    }
+                    SecondaryButton("Watch credits", onClick = onWatchCredits)
+                } else {
+                    PrimaryButton(onClick = onNextEpisode, modifier = Modifier.focusRequester(primaryFocus)) {
+                        PlayLabel("Next episode")
+                    }
+                    SecondaryButton("Watch credits", onClick = onWatchCredits)
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.mytvflix.tv.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mytvflix.tv.server.Credits
 import com.mytvflix.tv.server.Episode
 import com.mytvflix.tv.server.Intro
 import com.mytvflix.tv.server.SeasonSummary
@@ -99,6 +100,8 @@ data class PlayerState(
     val error: PlayerError? = null,
     /** After an Episode ends: the countdown to the next Episode, shown with Play now and Cancel. */
     val nextEpisode: NextEpisodeCountdown? = null,
+    /** When an Episode's Credits start: Next episode (counting down, or with Skip to scene when a Post-credits scene follows). */
+    val creditsPrompt: CreditsPrompt? = null,
     /** The countdown has run out: the screen should play this (then call [PlayerViewModel.onPlayNextHandled]). */
     val playNext: Playback? = null,
     /** The Episode's Intro is playing: Skip intro shows ([PlayerViewModel.skipIntro]). */
@@ -164,6 +167,24 @@ data class EpisodeList(
 /** "Next episode in 10 seconds", counting down to [episode]. */
 data class NextEpisodeCountdown(val episode: Episode, val secondsLeft: Int) {
     val message: String get() = "Next episode in $secondsLeft ${if (secondsLeft == 1) "second" else "seconds"}"
+}
+
+/**
+ * Shown in the corner when an Episode's Credits start:
+ * - Without a Post-credits scene: [episode] is the next Episode and [secondsLeft] counts down 10 → 1.
+ * - With a Post-credits scene: [secondsLeft] is null (never counts down), [episode] is the next
+ *   Episode (or null after the last Episode), and Skip to scene jumps past the Credits.
+ */
+data class CreditsPrompt(
+    val episode: Episode?,
+    val postCreditsScene: Boolean,
+    val secondsLeft: Int? = null,
+) {
+    val message: String get() = when {
+        postCreditsScene -> "There's a scene after the credits"
+        secondsLeft != null -> "Next episode in $secondsLeft ${if (secondsLeft == 1) "second" else "seconds"}"
+        else -> "Next episode"
+    }
 }
 
 /** How often, while playing, the player checks whether the Intro is playing. */
@@ -353,9 +374,11 @@ class PlayerViewModel(
      */
     fun onPlaybackError(errorCode: Int, httpStatus: Int? = null) {
         ticker?.cancel()
+        creditsWatch?.cancel()
+        creditsJob?.cancel()
         // The Server no longer approves this TV (removed on its settings page): the TV App shows its pairing screen.
         if (httpStatus == 401) client.approvalLost()
-        _state.update { it.copy(error = playerErrorFor(errorCode, httpStatus)) }
+        _state.update { it.copy(error = playerErrorFor(errorCode, httpStatus), creditsPrompt = null) }
     }
 
     /**
@@ -392,6 +415,7 @@ class PlayerViewModel(
     /** Media3's `onIsPlayingChanged`: while playing, report every 10 s; on pause (or stop), report now. */
     fun onPlayingChanged(playing: Boolean) {
         watchForIntro(playing)
+        watchForCredits(playing)
         ticker?.cancel()
         if (playing && _state.value.error == null) {
             hasPlayed = true
@@ -411,6 +435,9 @@ class PlayerViewModel(
         ticker?.cancel()
         introWatch?.cancel()
         introLookup?.cancel()
+        creditsWatch?.cancel()
+        creditsLookup?.cancel()
+        creditsJob?.cancel()
         countdown?.cancel()
         reportProgress(reportScope ?: viewModelScope)
     }
@@ -479,6 +506,124 @@ class PlayerViewModel(
         return (intro.endSeconds * 1000).toLong()
     }
 
+    // ---- Credits & Post-credits scene ----
+
+    /** Where the Credits are: the Version's, or found by the Server since playback started ([lookForCredits]). */
+    private var credits: Credits? = version.credits
+    private var postCreditsScene: Boolean = version.postCreditsScene
+    private var creditsWatch: Job? = null
+    private var creditsLookup: Job? = null
+    private var creditsJob: Job? = null
+    /** The viewer chose Watch credits (or there is no next Episode): stay quiet until they seek back before the Credits. */
+    private var creditsDismissed = false
+
+    private fun watchForCredits(playing: Boolean) {
+        creditsWatch?.cancel()
+        if (playback.item !is Watchable.Episode || playback.episodeOf == null) return
+        if (playing) lookForCredits()
+        val credits = credits ?: return
+        if (!playing || _state.value.error != null) return
+        creditsWatch = viewModelScope.launch {
+            while (isActive) {
+                val seconds = position()?.positionSeconds
+                if (seconds != null) {
+                    val inCredits = seconds >= credits.startSeconds && (!postCreditsScene || seconds < credits.endSeconds - 1)
+                    when {
+                        seconds < credits.startSeconds -> {
+                            if (_state.value.creditsPrompt != null || creditsJob?.isActive == true) {
+                                creditsJob?.cancel()
+                                _state.update { it.copy(creditsPrompt = null) }
+                            }
+                            creditsDismissed = false
+                        }
+                        postCreditsScene && seconds >= credits.endSeconds - 1 -> {
+                            if (_state.value.creditsPrompt != null) {
+                                creditsJob?.cancel()
+                                _state.update { it.copy(creditsPrompt = null) }
+                            }
+                        }
+                        inCredits && !creditsDismissed && _state.value.creditsPrompt == null && creditsJob?.isActive != true -> {
+                            startCreditsPrompt()
+                        }
+                    }
+                }
+                delay(INTRO_CHECK_INTERVAL_MS)
+            }
+        }
+    }
+
+    /**
+     * The Episode started before the Server found its Credits (it is queued or being checked): ask the
+     * Server again every [INTRO_LOOKUP_INTERVAL_MS] until found or none.
+     */
+    private fun lookForCredits() {
+        val of = playback.episodeOf ?: return
+        if (credits != null || version.creditsStatus?.pending != true || creditsLookup?.isActive == true) return
+        creditsLookup = viewModelScope.launch {
+            while (isActive) {
+                delay(INTRO_LOOKUP_INTERVAL_MS)
+                val now = try {
+                    client.season(of.seriesId, of.season).episodes
+                        .firstOrNull { it.id == playback.item.id }?.versions?.firstOrNull { it.id == version.id }
+                } catch (e: ServerUnreachableException) {
+                    null
+                } ?: continue
+                now.credits?.let { found ->
+                    credits = found
+                    postCreditsScene = now.postCreditsScene
+                    watchForCredits(playing)
+                    return@launch
+                }
+                if (now.creditsStatus?.pending != true) return@launch
+            }
+        }
+    }
+
+    private fun startCreditsPrompt() {
+        val item = playback.item as? Watchable.Episode ?: return
+        val seriesId = playback.episodeOf?.seriesId ?: return
+        val hasPostCredits = postCreditsScene
+        creditsJob = viewModelScope.launch {
+            val next = try {
+                client.nextEpisode(item.id)
+            } catch (e: ServerUnreachableException) {
+                null
+            }
+            if (hasPostCredits) {
+                _state.update { it.copy(creditsPrompt = CreditsPrompt(next, postCreditsScene = true, secondsLeft = null)) }
+                return@launch
+            }
+            if (next == null) {
+                creditsDismissed = true
+                return@launch
+            }
+            for (secondsLeft in NEXT_EPISODE_COUNTDOWN_SECONDS downTo 1) {
+                _state.update { it.copy(creditsPrompt = CreditsPrompt(next, postCreditsScene = false, secondsLeft = secondsLeft)) }
+                delay(1_000)
+            }
+            creditsDismissed = true
+            _state.update {
+                it.copy(creditsPrompt = null, playNext = next.playback(seriesId).copy(audioLanguage = audioLanguageToKeep()))
+            }
+        }
+    }
+
+    /** The viewer pressed Watch credits (or Back): dismiss the panel and let playback go on. */
+    fun watchCredits() {
+        creditsDismissed = true
+        creditsJob?.cancel()
+        _state.update { it.copy(creditsPrompt = null) }
+    }
+
+    /** The viewer pressed Skip to scene: dismiss the panel and jump to the Post-credits scene, in milliseconds. */
+    fun skipToPostCreditsScene(): Long? {
+        val credits = credits ?: return null
+        creditsDismissed = true
+        creditsJob?.cancel()
+        _state.update { it.copy(creditsPrompt = null) }
+        return (credits.endSeconds * 1000).toLong()
+    }
+
     private var countdown: Job? = null
 
     /**
@@ -490,7 +635,8 @@ class PlayerViewModel(
     fun onEnded() {
         val item = playback.item as? Watchable.Episode ?: return
         val seriesId = playback.episodeOf?.seriesId ?: return
-        if (countdown?.isActive == true) return
+        if (countdown?.isActive == true || creditsJob?.isActive == true) return
+        _state.update { it.copy(creditsPrompt = null) }
         countdown = viewModelScope.launch {
             val next = try {
                 client.nextEpisode(item.id)
@@ -511,9 +657,9 @@ class PlayerViewModel(
         _state.update { it.copy(nextEpisode = null) }
     }
 
-    /** The viewer pressed Play now: the next Episode plays at once, without waiting for the countdown. */
+    /** The viewer pressed Play now / Next episode: the next Episode plays at once, without waiting for the countdown. */
     fun playNextEpisodeNow() {
-        _state.value.nextEpisode?.episode?.let(::playEpisode)
+        (_state.value.nextEpisode?.episode ?: _state.value.creditsPrompt?.episode)?.let(::playEpisode)
     }
 
     /** Call once the screen has started playing [PlayerState.playNext]. */
@@ -573,8 +719,14 @@ class PlayerViewModel(
         val seriesId = playback.episodeOf?.seriesId ?: return
         if (episode.id == playback.item.id) return
         countdown?.cancel()
+        creditsJob?.cancel()
+        creditsDismissed = true
         _state.update {
-            it.copy(nextEpisode = null, playNext = episode.playback(seriesId).copy(audioLanguage = audioLanguageToKeep()))
+            it.copy(
+                nextEpisode = null,
+                creditsPrompt = null,
+                playNext = episode.playback(seriesId).copy(audioLanguage = audioLanguageToKeep()),
+            )
         }
     }
 

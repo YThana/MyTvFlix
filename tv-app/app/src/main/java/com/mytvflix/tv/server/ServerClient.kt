@@ -19,6 +19,12 @@ data class Version(
     val intro: Intro? = null,
     /** How far the Server has got finding [intro]; null for a Movie (or a Server that doesn't say). */
     val introStatus: IntroStatus? = null,
+    /** Where an Episode's Credits are in this file; null for a Movie, or while the Server doesn't know. */
+    val credits: Credits? = null,
+    /** How far the Server has got finding [credits]; null for a Movie (or a Server that doesn't say). */
+    val creditsStatus: IntroStatus? = null,
+    /** Whether a unique Post-credits scene plays after [credits]. */
+    val postCreditsScene: Boolean = false,
 )
 
 /** Where an Episode Version is in the Server finding its Intro. */
@@ -41,6 +47,9 @@ enum class IntroStatus {
 
 /** The opening titles of an Episode, in seconds into its file. */
 data class Intro(val startSeconds: Double, val endSeconds: Double)
+
+/** The closing credits of an Episode, in seconds into its file. */
+data class Credits(val startSeconds: Double, val endSeconds: Double)
 
 /** A `.srt` file next to a Version, served by the Server as UTF-8 SubRip. */
 data class SidecarSubtitle(
@@ -217,24 +226,55 @@ data class Episode(
     /** Where the Server is in finding the Intro of the Version that plays. */
     val introStatus: IntroStatus? get() = versions.firstOrNull()?.introStatus
 
-    /** A short note on the Episode's Intro for its row, while there is something to say; null otherwise. */
-    val introNote: String? get() = when (introStatus) {
-        IntroStatus.Checking -> "Finding intro…"
-        IntroStatus.Waiting -> "Intro needs another Episode of this Season"
-        else -> null
+    /** Where the Server is in finding the Credits of the Version that plays. */
+    val creditsStatus: IntroStatus? get() = versions.firstOrNull()?.creditsStatus
+
+    /** Combined finding status of the Version's Intro and Credits (whichever still has work to do). */
+    val markerStatus: IntroStatus? get() {
+        val statuses = listOfNotNull(introStatus, creditsStatus)
+        if (statuses.isEmpty()) return null
+        return when {
+            IntroStatus.Checking in statuses -> IntroStatus.Checking
+            IntroStatus.Queued in statuses -> IntroStatus.Queued
+            IntroStatus.Waiting in statuses -> IntroStatus.Waiting
+            IntroStatus.Found in statuses -> IntroStatus.Found
+            else -> IntroStatus.None
+        }
+    }
+
+    /** A short note on finding the Episode's Intro and/or Credits for its row, while there is something to say; null otherwise. */
+    val introNote: String? get() {
+        val checkingIntro = introStatus == IntroStatus.Checking
+        val checkingCredits = creditsStatus == IntroStatus.Checking
+        if (checkingIntro && checkingCredits) return "Finding intro and credits…"
+        if (checkingIntro) return "Finding intro…"
+        if (checkingCredits) return "Finding credits…"
+        val waitingIntro = introStatus == IntroStatus.Waiting
+        val waitingCredits = creditsStatus == IntroStatus.Waiting
+        if (waitingIntro && waitingCredits) return "Intro and credits need another Episode of this Season"
+        if (waitingIntro) return "Intro needs another Episode of this Season"
+        if (waitingCredits) return "Credits need another Episode of this Season"
+        return null
     }
 }
 
 /**
- * "Finding intros… 12 of 24 Episodes": while the Server is still finding the Intros of some of
- * [episodes], how many of them it has done; null once there is nothing left to find.
+ * Progress while the Server is finding Intros and/or Credits of [episodes]
+ * (e.g. "Finding intros and credits… 12 of 24 Episodes"); null once nothing is left to find.
  */
 fun introProgress(episodes: List<Episode>): String? {
-    val statuses = episodes.mapNotNull { it.introStatus }
+    val statuses = episodes.mapNotNull { it.markerStatus }
     if (statuses.none { it.pending }) return null
     val done = statuses.count { it == IntroStatus.Found || it == IntroStatus.None }
     val total = statuses.count { it != IntroStatus.Waiting }
-    return "Finding intros… $done of $total Episodes"
+    val findingIntros = episodes.any { it.introStatus?.pending == true }
+    val findingCredits = episodes.any { it.creditsStatus?.pending == true }
+    val what = when {
+        findingIntros && findingCredits -> "intros and credits"
+        findingCredits -> "credits"
+        else -> "intros"
+    }
+    return "Finding $what… $done of $total Episodes"
 }
 
 /** How far into a Movie or Episode the household stopped (Watch Progress), of how long it is. */

@@ -155,6 +155,54 @@ class SeriesViewModelTest {
         assertEquals(asked, server.requestCount)
     }
 
+    private fun versionWithMarkers(id: String, introStatus: String, creditsStatus: String) = """
+        {"id":"$id","fileName":"$id.mkv","path":"Dark/$id.mkv","size":100,"streamUrl":"/v1/versions/$id/stream",
+         "intro":${if (introStatus == "found") """{"startSeconds":40,"endSeconds":72}""" else "null"},"introStatus":"$introStatus",
+         "credits":${if (creditsStatus == "found") """{"startSeconds":1200,"endSeconds":1260}""" else "null"},"creditsStatus":"$creditsStatus"}
+    """
+
+    @Test
+    fun `the Series page shows progress for Intros and Credits together, and for Credits alone when backfilling`() = runTest(dispatcher) {
+        dark()
+        routes.json(
+            "/v1/titles/s1/seasons/1",
+            """{"seriesId":"s1","seriesTitle":"Dark","number":1,
+                "episodes":[
+                    ${episode("e1", 1, 1, "Episode 1", null, versions = versionWithMarkers("v1", "found", "found"))},
+                    ${episode("e2", 1, 2, "Episode 2", null, versions = versionWithMarkers("v2", "checking", "checking"))},
+                    ${episode("e3", 1, 3, "Episode 3", null, versions = versionWithMarkers("v3", "queued", "queued"))}]}""",
+        )
+        val viewModel = SeriesViewModel(client(), seriesId = "s1")
+        advanceTimeBy(1_000)
+        assertEquals("Finding intros and credits… 1 of 3 Episodes", viewModel.loaded.introProgress)
+        assertEquals(listOf(null, "Finding intro and credits…", null), viewModel.loaded.episodes.map { it.introNote })
+
+        // Upgraded Server: Intros are already done, only Credits are being backfilled.
+        routes.json(
+            "/v1/titles/s1/seasons/1",
+            """{"seriesId":"s1","seriesTitle":"Dark","number":1,
+                "episodes":[
+                    ${episode("e1", 1, 1, "Episode 1", null, versions = versionWithMarkers("v1", "found", "found"))},
+                    ${episode("e2", 1, 2, "Episode 2", null, versions = versionWithMarkers("v2", "found", "checking"))},
+                    ${episode("e3", 1, 3, "Episode 3", null, versions = versionWithMarkers("v3", "none", "queued"))}]}""",
+        )
+        advanceTimeBy(INTRO_PROGRESS_REFRESH_MS + 1)
+        assertEquals("Finding credits… 1 of 3 Episodes", viewModel.loaded.introProgress)
+        assertEquals(listOf(null, "Finding credits…", null), viewModel.loaded.episodes.map { it.introNote })
+
+        routes.json(
+            "/v1/titles/s1/seasons/1",
+            """{"seriesId":"s1","seriesTitle":"Dark","number":1,
+                "episodes":[
+                    ${episode("e1", 1, 1, "Episode 1", null, versions = versionWithMarkers("v1", "found", "found"))},
+                    ${episode("e2", 1, 2, "Episode 2", null, versions = versionWithMarkers("v2", "found", "found"))},
+                    ${episode("e3", 1, 3, "Episode 3", null, versions = versionWithMarkers("v3", "none", "none"))}]}""",
+        )
+        advanceTimeBy(INTRO_PROGRESS_REFRESH_MS + 1)
+        assertNull(viewModel.loaded.introProgress)
+        assertEquals(listOf(null, null, null), viewModel.loaded.episodes.map { it.introNote })
+    }
+
     @Test
     fun `opening a Series shows its details, its Seasons and the first Season's Episodes in order`() = runTest(dispatcher) {
         dark()
