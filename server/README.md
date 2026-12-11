@@ -1,13 +1,36 @@
-# mytvflix
+# MyTvFlix
 
-The **MyTvFlix Server**: it streams the movies and series on your computer to the MyTvFlix TV App on a Google TV, over the home Wi-Fi.
+Watch the Movies and Series on your computer on your Google TV, over the home Wi-Fi. No pendrive, no copying, no account.
+
+![The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
+
+## Install
 
 ```sh
-npx --allow-scripts=ffmpeg-static mytvflix
+npm install -g --allow-scripts=ffmpeg-static mytvflix
+mytvflix
 ```
 
-Then open **http://localhost:8800** on the same computer to add your Media Folders, and install the TV App on the TV with `mytvflix tv install`.
+`--allow-scripts=ffmpeg-static` lets npm download ffmpeg, which the Server uses to read your videos and take pictures from them. It never converts anything.
 
-Step-by-step guide for Mac and Windows, with pictures: [ythana.github.io/MyTvFlix](https://ythana.github.io/MyTvFlix/). Source and issues: [github.com/YThana/MyTvFlix](https://github.com/YThana/MyTvFlix).
+Then open `http://localhost:8800` on the same computer to add your Media Folders and install the TV App.
 
-MIT licensed. Posters and details come from [TMDB](https://www.themoviedb.org); this product uses the TMDB API but is not endorsed or certified by TMDB.
+## Setup
+
+Follow the [step-by-step guide](https://ythana.github.io/MyTvFlix/) (with pictures):
+
+- [Mac and Linux](https://ythana.github.io/MyTvFlix/mac.html)
+- [Windows](https://ythana.github.io/MyTvFlix/windows.html) (installer, no Node.js needed)
+- [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html)
+- [Commands](https://ythana.github.io/MyTvFlix/commands.html)
+- [Help and troubleshooting](https://ythana.github.io/MyTvFlix/help.html)
+
+## Requirements
+
+- **Node.js 22.13** or newer
+- A **Google TV** (or another Android TV)
+- Both on the **same home Wi-Fi**
+
+---
+
+MIT licensed. Source and issues on [GitHub](https://github.com/YThana/MyTvFlix). Posters and details come from [TMDB](https://www.themoviedb.org); this product uses the TMDB API but is not endorsed or certified by TMDB.

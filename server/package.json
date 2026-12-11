@@ -1,7 +1,21 @@
 {
   "name": "mytvflix",
   "version": "0.1.0",
-  "description": "MyTvFlix Server: streams the Library to the TV App over the home Wi-Fi",
+  "description": "Watch the Movies and Series on your computer on your Google TV, over the home Wi-Fi",
+  "homepage": "https://ythana.github.io/MyTvFlix/",
+  "bugs": "https://github.com/YThana/MyTvFlix/issues",
+  "keywords": [
+    "google-tv",
+    "android-tv",
+    "media-server",
+    "home-media",
+    "streaming",
+    "movies",
+    "tv-series",
+    "subtitles",
+    "tmdb",
+    "self-hosted"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
