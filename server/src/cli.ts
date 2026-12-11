@@ -302,7 +302,7 @@ async function update(args: string[]): Promise<void> {
       1,
     );
   }
-  const tvApps = "Then update the TV App on each TV: mytvflix tv install (or Update next to the TV on the settings page).";
+  const tvApps = "Then open MyTvFlix on each TV and select Update on its Home screen (for older TV Apps: mytvflix tv install, or Update next to the TV on the settings page).";
   if (before.state !== "running") {
     return void console.log(`Updated to MyTvFlix ${latest.version}. Start it with: mytvflix open\n${tvApps}`);
   }

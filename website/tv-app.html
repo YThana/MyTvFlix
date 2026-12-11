@@ -25,7 +25,7 @@
 <main>
   <p class="eyebrow">Setup · Google TV</p>
   <h1>Install the TV App</h1>
-  <p class="lead">The TV App isn't on the Play Store: you install it from your computer, over the Wi-Fi. The first time takes about 5 minutes; updates take one click.</p>
+  <p class="lead">The TV App isn't on the Play Store: you install it once from your computer, over the Wi-Fi. After that, it updates itself on the TV.</p>
 
   <ol class="journey" aria-label="Setup, in 3 parts">
     <li><span><b>1</b><span>Start the Server<small>on a <a href="mac.html">Mac</a> or <a href="windows.html">Windows</a></small></span></span></li>
@@ -97,10 +97,22 @@ Installed the TV App on the TV. Open MyTvFlix from the TV's apps.</pre></div>
   </ol>
 
   <h2 id="update">Updating the TV App</h2>
-  <p>The TV App and the Server must have the same version. After the Server is updated, the settings page marks each TV with an older TV App <strong>Out of date</strong>, and the TV App says <em>"A newer TV App is ready: update it from the computer's settings page."</em> on its Home screen.</p>
-  <p>Select <strong>Update</strong> next to the TV on the settings page: it installs the TV App again, the same way as the first time (Wireless debugging must be on). Or use <code>mytvflix tv install</code>. An update keeps the TV App's saved Server and choices. With no address, the command uses the one from last time:</p>
-  <div class="code"><pre><code>mytvflix tv install</code></pre></div>
-  <p class="muted">The TV's port changes when it restarts: if the command can't reach the TV, it says so; look up the new port on the Wireless debugging screen.</p>
+  <p>The TV App and the Server must have the same version. After you update the Server, open MyTvFlix on the TV: its Home screen shows <strong>TV App &lt;version&gt; is ready</strong> with an <strong>Update</strong> button.</p>
+  <ol class="steps">
+    <li>
+      <h3>Select Update on Home</h3>
+      <p>Move up to the banner on the TV App's Home screen and select <strong>Update</strong>. No computer steps and no Wireless debugging needed.</p>
+    </li>
+    <li>
+      <h3>Allow installing updates <span class="tag">Once</span></h3>
+      <p>The first time, Android asks to allow <strong>Install unknown apps</strong> for MyTvFlix. Select <strong>Open TV Settings</strong>, turn it on for <strong>MyTvFlix</strong>, and press Back on the remote.</p>
+    </li>
+    <li>
+      <h3>Confirm Update</h3>
+      <p>The TV App downloads the checked release from your Server, checks its checksum, and asks you to confirm <strong>Update</strong>. Your saved Server and choices stay.</p>
+    </li>
+  </ol>
+  <p class="muted">Have an older TV App that doesn't show an <strong>Update</strong> button yet (or installing a file you built yourself)? Select <strong>Update</strong> next to the TV on the settings page, or run <code>mytvflix tv install</code> with Wireless debugging on.</p>
 
   <h2 id="fails">If the install fails</h2>
   <table>
@@ -112,7 +124,7 @@ Installed the TV App on the TV. Open MyTvFlix from the TV's apps.</pre></div>
     <tr><td>The TV doesn't know this computer yet</td><td>Pair first (step 4), then install again.</td></tr>
   </table>
 
-  <div class="note plain"><p><strong>Can I turn Wireless debugging off afterwards?</strong> Yes. The TV App keeps working. Turn it on again when you want to update the TV App.</p></div>
+  <div class="note plain"><p><strong>Can I turn Wireless debugging off afterwards?</strong> Yes. The TV App keeps working and updates itself from its Home screen — you won't need Wireless debugging again.</p></div>
 </main>
 
 <footer><div class="inner">

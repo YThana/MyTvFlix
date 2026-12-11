@@ -75,6 +75,7 @@ async function routes(): Promise<string[]> {
     "/v1/versions/some-version/subtitles/1",
     `/v1/titles/${movieId}/stream`,
     "/v1/versions",
+    "/v1/tv-app",
   ];
 }
 

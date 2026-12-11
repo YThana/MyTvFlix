@@ -190,7 +190,7 @@ describe("mytvflix doctor: updates (#13)", () => {
       check: "TV Apps",
       status: "warn",
       detail: "Living room TV has TV App 0.0.9; this Server is 0.1.0. The two must match to work together.",
-      fix: "Update the TV App: Update next to the TV on the settings page (mytvflix open), or mytvflix tv install.",
+      fix: "Open MyTvFlix on the TV and select Update on its Home screen (for older TV Apps: Update next to the TV on the settings page, or mytvflix tv install).",
     });
   });
 

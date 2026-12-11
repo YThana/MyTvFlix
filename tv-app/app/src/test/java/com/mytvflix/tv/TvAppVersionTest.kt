@@ -1,12 +1,12 @@
 package com.mytvflix.tv
 
+import com.mytvflix.tv.server.VersionStatus
+import com.mytvflix.tv.server.checkVersion
 import com.mytvflix.tv.server.compareVersions
-import com.mytvflix.tv.server.versionNotice
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** #13: the TV App and the Server must have the same version; Home says which one to update. */
+/** #13 / #16: the TV App and the Server must have the same version; Home offers to update when the Server is newer. */
 class TvAppVersionTest {
     @Test
     fun `versions compare by number, not as text`() {
@@ -25,9 +25,12 @@ class TvAppVersionTest {
     }
 
     @Test
-    fun `says to update the TV App when the Server is newer, and the Server when the TV App is`() {
-        assertEquals("A newer TV App is ready: update it from the computer's settings page.", versionNotice("0.2.0", "0.3.0"))
-        assertEquals("This TV App is newer than MyTvFlix on the computer: update MyTvFlix there.", versionNotice("0.3.0", "0.2.0"))
-        assertNull(versionNotice("0.2.0", "0.2.0"))
+    fun `offers to update the TV App when the Server is newer, and to update the Server when the TV App is`() {
+        assertEquals(VersionStatus.UpdateAvailable("0.3.0"), checkVersion("0.2.0", "0.3.0"))
+        assertEquals(
+            VersionStatus.ServerOutOfDate("This TV App is newer than MyTvFlix on the computer: update MyTvFlix there."),
+            checkVersion("0.3.0", "0.2.0"),
+        )
+        assertEquals(VersionStatus.Match, checkVersion("0.2.0", "0.2.0"))
     }
 }

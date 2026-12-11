@@ -10,7 +10,7 @@ import { format, parseArgs } from "node:util";
 import { autostartFor, backgroundStartCommand } from "./autostart.js";
 import { lanAddresses } from "./home-network.js";
 import { realDoctorSystem, runDoctor } from "./doctor.js";
-import { tvInstallFor } from "./tv-app-release.js";
+import { TvAppRelease, tvInstallFor } from "./tv-app-release.js";
 import { systemLock } from "./keep-awake.js";
 import { keepConsoleIn, LogBuffer } from "./log-buffer.js";
 import { defaultDataFolder, loadServerId } from "./server-id.js";
@@ -93,11 +93,13 @@ export async function start(args: string[]): Promise<void> {
   let foundUpdate: string | undefined;
   let showUpdateInTray = (_version: string) => {};
   const how = updateHow();
+  const tvAppRelease = new TvAppRelease({ version: SERVER_VERSION, cacheFolder: join(dataFolder, "tv-app") });
   const server: RunningServer = await startServer({
     onQuit: () => stop(),
     log,
     keepAwake: { lock: systemLock() },
-    tvInstall: tvInstallFor(dataFolder, SERVER_VERSION),
+    tvInstall: tvInstallFor(dataFolder, SERVER_VERSION, tvAppRelease),
+    tvAppRelease,
     updates: {
       how,
       latestRelease: githubLatestRelease(SERVER_VERSION),

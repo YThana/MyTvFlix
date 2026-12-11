@@ -100,7 +100,7 @@ You can give an AI assistant (Claude, ChatGPT, Copilot…) this page's link and 
 
 - **Keep the computer on while you watch.** MyTvFlix stops it sleeping during playback, but a closed laptop lid still sends it to sleep (the [guide](https://ythana.github.io/MyTvFlix/help.html#sleep) shows how to change that).
 - **Use it at home only.** Anyone on your Wi-Fi can watch, unless you turn on **Only approved TVs** on the settings page. Don't use it on shared Wi-Fi such as a dormitory, office or café, and never open it to the internet. See [Security](https://ythana.github.io/MyTvFlix/help.html#security).
-- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (on Windows, **Update now** on the settings page or the icon by the clock), then select **Update** next to each TV on the settings page.
+- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (on Windows, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen.
 
 ## For developers
 

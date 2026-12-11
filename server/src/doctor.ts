@@ -156,7 +156,7 @@ export async function runDoctor(system: DoctorSystem, { settingsPort, port }: Do
         `${mismatched.map((tv) => `${tv.name} has TV App ${tv.appVersion}`).join(", ")}; this Server is ${version}. The two must match to work together.`,
         serverBehind
           ? `Update the Server (${update?.instructions ?? "see the settings page"}), then the TV App if it's still different.`
-          : "Update the TV App: Update next to the TV on the settings page (mytvflix open), or mytvflix tv install.",
+          : "Open MyTvFlix on the TV and select Update on its Home screen (for older TV Apps: Update next to the TV on the settings page, or mytvflix tv install).",
       ));
     } else if (tvs.some((tv) => tv.appVersion)) {
       results.push(ok("TV Apps", `Every TV seen since the Server started has TV App ${version}, like the Server.`));

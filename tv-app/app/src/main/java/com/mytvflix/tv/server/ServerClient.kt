@@ -1,5 +1,6 @@
 package com.mytvflix.tv.server
 
+import java.io.File
 import java.io.IOException
 
 /** One video file of a Movie or Episode, ready to play from [streamUrl]. */
@@ -366,6 +367,16 @@ interface ServerClient {
     /** The Server refused a request made outside this client (playback): this TV must be approved again. */
     fun approvalLost() {}
 
+    /**
+     * Downloads the TV App APK of the Server's version into [destination], checking its SHA-256
+     * against the checksum the Server sends (`X-MyTvFlix-SHA256`) and its APK header. Never leaves
+     * an unverified or partial file at [destination].
+     */
+    suspend fun downloadTvApp(
+        destination: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
+    )
+
     companion object {
         const val DEFAULT_PAGE_SIZE = 50
     }
@@ -396,5 +407,8 @@ sealed interface ApprovalStatus {
 
 /** The Server has too many TVs waiting to be approved: ask again in a while. */
 class TooManyWaitingException(message: String) : ServerUnreachableException(message)
+
+/** Downloading or verifying the TV App update failed (bad checksum, unreleased version, GitHub error…). */
+class TvAppDownloadException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 private fun withYear(title: String, year: Int?) = if (year != null) "$title ($year)" else title

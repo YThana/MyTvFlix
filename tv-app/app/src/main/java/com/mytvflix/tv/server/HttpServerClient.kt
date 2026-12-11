@@ -2,6 +2,8 @@ package com.mytvflix.tv.server
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -12,7 +14,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -90,6 +94,92 @@ class HttpServerClient(
 
     override fun approvalLost() {
         access?.approvalNeeded(this)
+    }
+
+    override suspend fun downloadTvApp(
+        destination: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ) = withContext(ioDispatcher) {
+        val url = baseUrl.resolve("v1/tv-app") ?: throw ServerUnreachableException("Bad address: $address")
+        // The first TV to update may wait while the Server downloads the APK from GitHub Releases.
+        val downloadClient = http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
+        destination.parentFile?.mkdirs()
+        val part = File(destination.parentFile, "${destination.name}.part")
+        part.delete()
+        try {
+            downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val bodyText = response.body.string()
+                    if (response.code == 401 && "approval-needed" in bodyText) {
+                        access?.approvalNeeded(this@HttpServerClient)
+                        throw ApprovalNeededException("The Server at $address only answers approved TVs")
+                    }
+                    val serverError = runCatching { decode<ErrorJson>(bodyText).error }.getOrNull()
+                    throw TvAppDownloadException(
+                        serverError ?: "Couldn't download the update (the Server answered ${response.code}).",
+                    )
+                }
+                val expectedSha256 = response.header("X-MyTvFlix-SHA256")?.trim()?.lowercase()
+                if (expectedSha256 == null || !SHA256_HEX.matches(expectedSha256)) {
+                    throw TvAppDownloadException("The Server sent no checksum for the TV App, so it was not installed.")
+                }
+                val contentLength = response.body.contentLength().takeIf { it >= 0 }
+                if (contentLength != null && contentLength > MAX_APK_BYTES) {
+                    throw TvAppDownloadException("What the Server sent isn't a TV App file.")
+                }
+                val digest = MessageDigest.getInstance("SHA-256")
+                val header = ByteArray(4)
+                var headerBytes = 0
+                var downloaded = 0L
+                response.body.byteStream().use { input ->
+                    part.outputStream().use { output ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            if (headerBytes < 4) {
+                                val take = minOf(4 - headerBytes, read)
+                                System.arraycopy(buffer, 0, header, headerBytes, take)
+                                headerBytes += take
+                            }
+                            downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                throw TvAppDownloadException("What the Server sent is far too big to be a TV App.")
+                            }
+                            digest.update(buffer, 0, read)
+                            output.write(buffer, 0, read)
+                            onProgress(downloaded, contentLength)
+                        }
+                    }
+                }
+                if (headerBytes < 4 || !header.contentEquals(APK_MAGIC)) {
+                    throw TvAppDownloadException("What the Server sent isn't an Android app file, so it was not installed.")
+                }
+                if (contentLength != null && downloaded != contentLength) {
+                    throw TvAppDownloadException("The TV App download stopped early. Try again.")
+                }
+                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actualSha256 != expectedSha256) {
+                    throw TvAppDownloadException("The downloaded TV App doesn't match its checksum, so it was not installed. Try again.")
+                }
+            }
+            if (destination.exists()) destination.delete()
+            if (!part.renameTo(destination)) {
+                part.copyTo(destination, overwrite = true)
+            }
+        } catch (e: TvAppDownloadException) {
+            destination.delete()
+            throw e
+        } catch (e: ServerUnreachableException) {
+            destination.delete()
+            throw e
+        } catch (e: IOException) {
+            destination.delete()
+            throw ServerUnreachableException("Can't reach the Server at $address", e)
+        } finally {
+            part.delete()
+        }
     }
 
     override suspend fun home(): Home {
@@ -305,6 +395,9 @@ class HttpServerClient(
     private data class PairingStatusJson(val status: String, val token: String? = null)
 
     @Serializable
+    private data class ErrorJson(val error: String? = null)
+
+    @Serializable
     private data class ServerInfoJson(val name: String, val version: String, val id: String? = null)
 
     @Serializable
@@ -440,6 +533,10 @@ class HttpServerClient(
         val json = Json { ignoreUnknownKeys = true }
         const val CONTINUE_WATCHING_ROW = "continue-watching"
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        const val MAX_APK_BYTES = 300L * 1024 * 1024
+        val SHA256_HEX = Regex("^[0-9a-f]{64}$")
+        /** Every Android APK starts with the ZIP local file header (`PK\x03\x04`). */
+        val APK_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
 
         /** Short timeouts so a sleeping or switched-off Server is reported quickly. */
         val defaultHttpClient: OkHttpClient = OkHttpClient.Builder()

@@ -1,8 +1,13 @@
 package com.mytvflix.tv.library
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +47,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +61,7 @@ import com.mytvflix.tv.server.HomeRow
 import com.mytvflix.tv.server.TitleKind
 import com.mytvflix.tv.server.TitleSummary
 import com.mytvflix.tv.player.Playback
+import com.mytvflix.tv.update.unknownSourcesIntents
 import com.mytvflix.tv.ui.Accent
 import com.mytvflix.tv.ui.Backdrop
 import com.mytvflix.tv.ui.Background
@@ -69,6 +77,7 @@ import com.mytvflix.tv.ui.ScreenEdge
 import com.mytvflix.tv.ui.SecondaryButton
 import com.mytvflix.tv.ui.ServerNotFoundPanel
 import com.mytvflix.tv.ui.SkeletonBlock
+import com.mytvflix.tv.ui.SurfaceColor
 import com.mytvflix.tv.ui.Wordmark
 import com.mytvflix.tv.ui.EyebrowStyle
 import com.mytvflix.tv.ui.RowTitleStyle
@@ -100,7 +109,28 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
-    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val openUnknownSources = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onInstallPermissionReturned()
+    }
+    val openInstallSettings = {
+        val launched = unknownSourcesIntents(context.packageName).any { intent ->
+            try {
+                openUnknownSources.launch(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
+        if (!launched) viewModel.onSettingsUnavailable()
+    }
+    val updateActions = UpdateActions(
+        onStartUpdate = viewModel::startUpdate,
+        onOpenSettings = openInstallSettings,
+        onCancel = viewModel::cancelUpdate,
+    )
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
@@ -112,6 +142,13 @@ fun HomeScreen(
             is HomeAction.Play -> onPlay(a.playback)
             is HomeAction.OpenMovie -> onOpenMovie(a.movieId)
             is HomeAction.OpenSeries -> onOpenSeries(a.seriesId)
+            is HomeAction.ConfirmUpdate -> {
+                try {
+                    context.startActivity(a.intent)
+                } catch (_: ActivityNotFoundException) {
+                    viewModel.onConfirmUpdateUnavailable()
+                }
+            }
             null -> return@LaunchedEffect
         }
         viewModel.onActionHandled()
@@ -121,13 +158,19 @@ fun HomeScreen(
         HomeState.Loading -> HomeSkeleton()
         is HomeState.Loaded ->
             if (s.isEmptyLibrary) {
-                EmptyLibrary(onCheckAgain = viewModel::tryAgain, onSwitchServer = onSwitchServer)
+                EmptyLibrary(
+                    onCheckAgain = viewModel::tryAgain,
+                    onSwitchServer = onSwitchServer,
+                    updateState = updateState,
+                    updateActions = updateActions,
+                )
             } else {
                 HomeContent(
                     s,
                     HomePicks(viewModel::select, viewModel::play, viewModel::resume),
                     TopBarActions(onSearch, onBrowseAll, onSwitchServer),
-                    notice,
+                    updateState,
+                    updateActions,
                 )
             }
         is HomeState.ServerNotFound -> Column(Modifier.fillMaxSize().padding(horizontal = ScreenEdge, vertical = 28.dp)) {
@@ -184,15 +227,155 @@ private fun HomeTopBar(actions: TopBarActions, focus: HomeFocus) {
     }
 }
 
-/** "A newer TV App is ready…": a line under the top bar while this TV App and the Server don't match. */
+/** What the update banner's buttons do. */
+private class UpdateActions(
+    val onStartUpdate: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onCancel: () -> Unit,
+)
+
+/**
+ * Shown under the top bar while this TV App and the Server have different versions, or while the
+ * TV App is updating itself. Never steals focus on launch so normal browsing is untouched; pressing
+ * Up from the featured banner reaches Update.
+ */
 @Composable
-private fun VersionNotice(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = Accent,
-        modifier = Modifier.padding(horizontal = ScreenEdge).padding(top = 10.dp),
-    )
+private fun UpdateBanner(
+    updateState: TvAppUpdateState,
+    actions: UpdateActions,
+    updateButtonModifier: Modifier = Modifier,
+) {
+    when (updateState) {
+        TvAppUpdateState.UpToDate -> return
+        is TvAppUpdateState.ServerOutOfDate -> {
+            Text(
+                updateState.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Accent,
+                modifier = Modifier.padding(horizontal = ScreenEdge).padding(top = 10.dp),
+            )
+            return
+        }
+        else -> Unit
+    }
+
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenEdge)
+            .padding(top = 12.dp)
+            .background(SurfaceColor.copy(alpha = 0.92f), shape)
+            .border(BorderStroke(1.dp, Accent.copy(alpha = 0.45f)), shape)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        when (updateState) {
+            is TvAppUpdateState.Available -> {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "TV App ${updateState.version} is ready",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = OnBackground,
+                    )
+                    Text(
+                        "Updates right here from your Server, keeping your settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Soft,
+                    )
+                }
+                PrimaryButton(onClick = actions.onStartUpdate, modifier = updateButtonModifier) {
+                    Text("Update", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+
+            is TvAppUpdateState.NeedsPermission -> {
+                val openSettingsFocus = remember { FocusRequester() }
+                LaunchedEffect(updateState.stillOff) { openSettingsFocus.requestFocusIfShown() }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (updateState.stillOff) "\"Install unknown apps\" is still off for MyTvFlix"
+                        else "Allow MyTvFlix to install updates once",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Accent,
+                    )
+                    Text(
+                        "Turn on \"Install unknown apps\" for MyTvFlix in TV Settings, then press Back.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Soft,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrimaryButton(onClick = actions.onOpenSettings, modifier = Modifier.focusRequester(openSettingsFocus)) {
+                        Text("Open TV Settings", style = MaterialTheme.typography.titleSmall)
+                    }
+                    SecondaryButton("Cancel", onClick = actions.onCancel)
+                }
+            }
+
+            is TvAppUpdateState.Downloading -> {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val percent = updateState.progress?.let { "  ${(it * 100).toInt()}%" }.orEmpty()
+                    Text(
+                        "Downloading TV App ${updateState.version}…$percent",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = OnBackground,
+                    )
+                    val progress = updateState.progress
+                    if (progress != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .background(OnBackground.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .background(Accent, RoundedCornerShape(2.dp)),
+                            )
+                        }
+                    }
+                }
+            }
+
+            is TvAppUpdateState.Installing -> {
+                Text(
+                    "Installing TV App ${updateState.version}…",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = OnBackground,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            is TvAppUpdateState.Failed -> {
+                val retryFocus = remember { FocusRequester() }
+                LaunchedEffect(updateState.message) { retryFocus.requestFocusIfShown() }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Couldn't update to TV App ${updateState.version}",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Accent,
+                    )
+                    Text(
+                        updateState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Soft,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrimaryButton(onClick = actions.onStartUpdate, modifier = Modifier.focusRequester(retryFocus)) {
+                        Text("Try again", style = MaterialTheme.typography.titleSmall)
+                    }
+                    SecondaryButton("Dismiss", onClick = actions.onCancel)
+                }
+            }
+
+            TvAppUpdateState.UpToDate, is TvAppUpdateState.ServerOutOfDate -> Unit
+        }
+    }
 }
 
 // ---- Loaded Home ----
@@ -200,6 +383,7 @@ private fun VersionNotice(text: String) {
 /** Focus keys: the banner's buttons, and "rowId/titleId" for posters (a Title can be in several rows). */
 private const val FEATURED_PRIMARY = "featured:primary"
 private const val FEATURED_SECONDARY = "featured:secondary"
+private const val UPDATE = "update"
 private const val SETTINGS = "settings"
 private const val SEARCH = "search"
 private const val ALL_MOVIES = "all-movies"
@@ -248,7 +432,13 @@ private fun Modifier.rememberedFocus(focus: HomeFocus, key: String): Modifier {
 }
 
 @Composable
-private fun HomeContent(home: HomeState.Loaded, picks: HomePicks, topBar: TopBarActions, notice: String?) {
+private fun HomeContent(
+    home: HomeState.Loaded,
+    picks: HomePicks,
+    topBar: TopBarActions,
+    updateState: TvAppUpdateState,
+    updateActions: UpdateActions,
+) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val savedFocus = rememberSaveable { mutableStateOf<String?>(null) }
@@ -287,9 +477,18 @@ private fun HomeContent(home: HomeState.Loaded, picks: HomePicks, topBar: TopBar
                     Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } },
                 ) {
                     HomeTopBar(topBar, focus)
-                    if (notice != null) VersionNotice(notice)
+                    UpdateBanner(
+                        updateState,
+                        updateActions,
+                        updateButtonModifier = Modifier.rememberedFocus(focus, UPDATE),
+                    )
                     if (home.featured != null) {
-                        FeaturedBanner(home.featured, focus, picks.select, picks.play, Modifier.height(bannerHeight - 72.dp))
+                        val headerAllowance = when (updateState) {
+                            TvAppUpdateState.UpToDate -> 72.dp
+                            is TvAppUpdateState.ServerOutOfDate -> 100.dp
+                            else -> 148.dp
+                        }
+                        FeaturedBanner(home.featured, focus, picks.select, picks.play, Modifier.height(bannerHeight - headerAllowance))
                     } else {
                         Spacer(Modifier.height(24.dp))
                     }
@@ -465,7 +664,12 @@ private fun HomeSkeleton() {
 
 /** An empty Library: say what to do on the Server, and offer to look again or switch Server. */
 @Composable
-private fun EmptyLibrary(onCheckAgain: () -> Unit, onSwitchServer: () -> Unit) {
+private fun EmptyLibrary(
+    onCheckAgain: () -> Unit,
+    onSwitchServer: () -> Unit,
+    updateState: TvAppUpdateState,
+    updateActions: UpdateActions,
+) {
     val checkAgain = remember { FocusRequester() }
     LaunchedEffect(Unit) { checkAgain.requestFocusIfShown() }
     Box(Modifier.fillMaxSize()) {
@@ -475,7 +679,10 @@ private fun EmptyLibrary(onCheckAgain: () -> Unit, onSwitchServer: () -> Unit) {
                 Brush.radialGradient(listOf(Accent.copy(alpha = 0.12f), Background), radius = 900f),
             ),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(top = 24.dp)) { Wordmark(height = 30.dp) }
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(top = 24.dp)) { Wordmark(height = 30.dp) }
+            UpdateBanner(updateState, updateActions)
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),

@@ -87,7 +87,7 @@ On the computer:
 3. **Install:** use the IP & Port from the **Wireless debugging screen itself**, not the pairing one. Enter it on the settings page and select **Install**, or run `mytvflix tv install <ip:port>`.
 4. On the TV: **Apps → See all → MyTvFlix**.
 
-Updating later: the same **Install**, or `mytvflix tv install` with no address (it reuses the last one). Updates keep the TV App's settings. Guide page: [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html)
+Updating later: open MyTvFlix on the TV and select **Update** on its Home screen (no Wireless debugging needed; Android asks once to allow **Install unknown apps** for MyTvFlix). For older TV Apps without the button, use **Update** on the settings page or `mytvflix tv install` with no address. Updates keep the TV App's settings. Guide page: [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html)
 
 ## Finding the problem
 
@@ -153,7 +153,7 @@ The settings page shows a banner when a newer MyTvFlix is out; `mytvflix status`
 
 - **Mac and Linux:** `mytvflix update`. It installs the new version with npm and restarts the Server with the same settings; start at login keeps working. If npm says EACCES (permission denied), run the `sudo npm install -g …` line it prints, then `mytvflix stop` and `mytvflix open`. If the command says *Unknown command: update*, the installed MyTvFlix is older than it: run `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix stop` and `mytvflix open`, once.
 - **Windows:** **Update now** on the settings page, or **Update to MyTvFlix <version>** on the icon by the clock. It downloads the new installer, checks it against the release's checksums and runs it; the Server stops for a minute and starts again with the same settings. An older MyTvFlix without the button: run the newer `MyTvFlix-Setup-<version>.exe` from the latest release.
-- **Then the TV App:** the TV App and the Server must have the same version. TVs with an older TV App are marked **Out of date** on the settings page, and the TV App's Home says *"A newer TV App is ready…"*. Select **Update** next to the TV (Wireless debugging must be on; if the TV restarted, it asks for the new port), or `mytvflix tv install`. A TV App marked **Newer than this Server** means the Server needs updating first.
+- **Then the TV App:** the TV App and the Server must have the same version. TVs with an older TV App are marked **Out of date** on the settings page, and the TV App's Home screen shows **TV App `<version>` is ready** with an **Update** button. Select **Update** on the TV (the first time, Android asks once to turn on **Install unknown apps** for MyTvFlix, then press Back). No Wireless debugging needed. For an older TV App without the button, select **Update** next to the TV on the settings page (with Wireless debugging on) or run `mytvflix tv install`. A TV App marked **Newer than this Server** means the Server needs updating first.
 - **Doctor messages:** *MyTvFlix <version> is out* (Updates): update as above. *<TV> has TV App <version>; this Server is <version>* (TV Apps): update the TV App, or the Server if the TV App is newer.
 
 ## Safety, in one paragraph to pass on

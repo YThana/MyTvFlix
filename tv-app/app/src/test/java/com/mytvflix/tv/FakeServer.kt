@@ -4,6 +4,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okio.Buffer
 
 /** Serves prepared JSON answers by path (and query), so requests may come in any order. */
 class FakeServerRoutes : Dispatcher() {
@@ -35,6 +36,14 @@ class FakeServerRoutes : Dispatcher() {
 
     fun status(pathAndQuery: String, code: Int) {
         routes[pathAndQuery] = MockResponse.Builder().code(code).build()
+    }
+
+    fun bytes(path: String, body: ByteArray, headers: Map<String, String> = emptyMap(), code: Int = 200) {
+        val builder = MockResponse.Builder()
+            .code(code)
+            .body(Buffer().write(body))
+        headers.forEach { (name, value) -> builder.addHeader(name, value) }
+        routes[path] = builder.build()
     }
 
     override fun dispatch(request: RecordedRequest): MockResponse {
