@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
 import { afterEach, describe, expect, it } from "vitest";
-import { fingerprint, SAMPLE_RATE, sharedSpan } from "../src/intro-audio.js";
-import { agreedSpan, chapterIntro, parseChapters } from "../src/intros.js";
+import { fingerprint, hasPostCreditsScene, SAMPLE_RATE, sharedSpan } from "../src/intro-audio.js";
+import { agreedSpan, chapterCredits, chapterIntro, parseChapters } from "../src/intros.js";
 import { createMediaFolder, startTestServer, type MediaFolder, type RunningServer } from "./seam.js";
 
 const run = promisify(execFile);
@@ -151,10 +151,70 @@ describe("Finding the Intro in chapters", () => {
   });
 });
 
+describe("Finding the Credits and Post-credits scenes", () => {
+  it("takes the chapter named like Credits in the second half, and spots a Post-credits scene after it", () => {
+    for (const title of ["Credits", "End Credits", "Ending", "ED", "ED1", "Outro", "Closing Credits"]) {
+      expect(
+        chapterCredits(
+          [
+            { startSeconds: 0, endSeconds: 1200, title: "Episode" },
+            { startSeconds: 1200, endSeconds: 1260, title },
+          ],
+          1265,
+        ),
+      ).toEqual({ startSeconds: 1200, endSeconds: 1260, postCreditsScene: false, source: "chapters" });
+    }
+
+    expect(
+      chapterCredits(
+        [
+          { startSeconds: 0, endSeconds: 1200, title: "Episode" },
+          { startSeconds: 1200, endSeconds: 1260, title: "End Credits" },
+          { startSeconds: 1260, endSeconds: 1300, title: "Scene" },
+        ],
+        1300,
+      ),
+    ).toEqual({ startSeconds: 1200, endSeconds: 1260, postCreditsScene: true, source: "chapters" });
+  });
+
+  it("ignores Opening Credits, early chapters, and chapters of an unbelievable length", () => {
+    expect(chapterCredits([{ startSeconds: 95.5, endSeconds: 160, title: "Opening Credits" }], 3000)).toBeUndefined();
+    expect(chapterCredits([{ startSeconds: 10, endSeconds: 70, title: "Credits" }], 3000)).toBeUndefined();
+    expect(chapterCredits([{ startSeconds: 1200, endSeconds: 1203, title: "Credits" }], 1203)).toBeUndefined();
+    expect(chapterCredits([{ startSeconds: 1200, endSeconds: 2000, title: "Credits" }], 2000)).toBeUndefined();
+  });
+
+  it("spots a unique Post-credits scene in the sound, ignoring silence or shared outros", async () => {
+    const credits = tune(99, 20, SAMPLE_RATE);
+    const partner = fingerprint(join16(tune(101, 20, SAMPLE_RATE), credits));
+
+    // Unique 20 s scene after the Credits: Post-credits scene.
+    const withScene = fingerprint(join16(tune(102, 10, SAMPLE_RATE), credits, tune(103, 20, SAMPLE_RATE)));
+    expect(await hasPostCreditsScene(withScene, 100, 130, [partner])).toBe(true);
+
+    // Only 8 s after the Credits: too short.
+    const shortTag = fingerprint(join16(tune(102, 10, SAMPLE_RATE), credits, tune(103, 8, SAMPLE_RATE)));
+    expect(await hasPostCreditsScene(shortTag, 100, 130, [partner])).toBe(false);
+
+    // 20 s of silence after the Credits: not a scene.
+    const silentTail = fingerprint(join16(tune(102, 10, SAMPLE_RATE), credits, new Int16Array(20 * SAMPLE_RATE)));
+    expect(await hasPostCreditsScene(silentTail, 100, 130, [partner])).toBe(false);
+
+    // 20 s shared studio outro after a gap: not a unique Post-credits scene.
+    const sharedOutro = tune(200, 20, SAMPLE_RATE);
+    const partnerWithOutro = fingerprint(join16(tune(101, 10, SAMPLE_RATE), credits, tune(104, 4, SAMPLE_RATE), sharedOutro));
+    const ownWithOutro = fingerprint(join16(tune(102, 10, SAMPLE_RATE), credits, tune(105, 4, SAMPLE_RATE), sharedOutro));
+    expect(await hasPostCreditsScene(ownWithOutro, 100, 130, [partnerWithOutro])).toBe(false);
+  });
+});
+
 type Version = {
   fileName: string;
   intro: { startSeconds: number; endSeconds: number } | null;
   introStatus: "found" | "none" | "checking" | "queued" | "waiting" | null;
+  credits: { startSeconds: number; endSeconds: number } | null;
+  creditsStatus: "found" | "none" | "checking" | "queued" | "waiting" | null;
+  postCreditsScene: boolean;
 };
 type IntroSummary = { checking: unknown; queued: number; done: number; waiting: number };
 
@@ -273,5 +333,79 @@ describe("Intros in the API", () => {
     expect(status("Monk S01E01.mkv")).toBe("waiting");
     expect(status("Black Gold (2026).mkv")).toBeNull();
     expect(await introSummary(server.baseUrl)).toEqual({ checking: null, queued: 0, done: 4, waiting: 1 });
+  }, 60_000);
+
+  it("finds Credits and Post-credits scenes from chapters or shared ending sound, and marks reaching Credits Watched", async () => {
+    const endingTheme = tune(77, 20, RATE);
+    mediaFolder = await createMediaFolder(["Black Gold (2026).mkv"]);
+    // 180 s Episodes → tail window is the last 60 s (120–180 s).
+    // Episode 1: Credits at 155–175 s, nothing meaningful after (5 s).
+    await writeEpisode(
+      join(mediaFolder.path, "Severance S01E01.mkv"),
+      join16(tune(110, 155, RATE), endingTheme, tune(111, 5, RATE)),
+    );
+    // Episode 2: Credits at 135–155 s, followed by a 25 s unique Post-credits scene (155–180 s).
+    await writeEpisode(
+      join(mediaFolder.path, "Severance S01E02.mkv"),
+      join16(tune(120, 135, RATE), endingTheme, tune(121, 25, RATE)),
+    );
+    // Standalone Episode with a Credits chapter at 80–95 s (80% of 100 s, below 90%) and no Post-credits scene.
+    await writeEpisode(join(mediaFolder.path, "Chernobyl S01E01.mkv"), tune(130, 100, RATE), [
+      [0, 80, "Episode"],
+      [80, 95, "End Credits"],
+    ]);
+    // Standalone Episode with a Credits chapter followed by a 20 s Post-credits scene.
+    await writeEpisode(join(mediaFolder.path, "Loki S01E01.mkv"), tune(140, 100, RATE), [
+      [0, 60, "Episode"],
+      [60, 80, "Closing Credits"],
+      [80, 100, "Epilogue"],
+    ]);
+    server = await startTestServer(mediaFolder.path);
+
+    const versions = await versionsOnceAllAreChecked(server.baseUrl);
+    const of = (fileName: string) => versions.find((v) => v.fileName === fileName)!;
+
+    expectWithinASecond(of("Severance S01E01.mkv").credits!.startSeconds, 155);
+    expectWithinASecond(of("Severance S01E01.mkv").credits!.endSeconds, 175);
+    expect(of("Severance S01E01.mkv").creditsStatus).toBe("found");
+    expect(of("Severance S01E01.mkv").postCreditsScene).toBe(false);
+
+    expectWithinASecond(of("Severance S01E02.mkv").credits!.startSeconds, 135);
+    expectWithinASecond(of("Severance S01E02.mkv").credits!.endSeconds, 155);
+    expect(of("Severance S01E02.mkv").creditsStatus).toBe("found");
+    expect(of("Severance S01E02.mkv").postCreditsScene).toBe(true);
+
+    expect(of("Chernobyl S01E01.mkv").credits).toEqual({ startSeconds: 80, endSeconds: 95 });
+    expect(of("Chernobyl S01E01.mkv").creditsStatus).toBe("found");
+    expect(of("Chernobyl S01E01.mkv").postCreditsScene).toBe(false);
+
+    expect(of("Loki S01E01.mkv").credits).toEqual({ startSeconds: 60, endSeconds: 80 });
+    expect(of("Loki S01E01.mkv").creditsStatus).toBe("found");
+    expect(of("Loki S01E01.mkv").postCreditsScene).toBe(true);
+
+    expect(of("Black Gold (2026).mkv").credits).toBeNull();
+    expect(of("Black Gold (2026).mkv").creditsStatus).toBeNull();
+    expect(of("Black Gold (2026).mkv").postCreditsScene).toBe(false);
+
+    // Watch Progress: Chernobyl S01E01 has Credits at 80 s of 100 s (below 90%).
+    const series = ((await (await fetch(`${server.baseUrl}/v1/series`)).json()) as { items: { id: string; title: string }[] }).items;
+    const chernobyl = series.find((s) => s.title === "Chernobyl")!;
+    const [episode] = ((await (await fetch(`${server.baseUrl}/v1/titles/${chernobyl.id}/seasons/1`)).json()) as {
+      episodes: { id: string }[];
+    }).episodes;
+
+    const beforeCredits = await fetch(`${server.baseUrl}/v1/episodes/${episode!.id}/progress`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ positionSeconds: 79, durationSeconds: 100 }),
+    });
+    expect(await beforeCredits.json()).toEqual({ watched: false, progress: { positionSeconds: 79, durationSeconds: 100 } });
+
+    const atCredits = await fetch(`${server.baseUrl}/v1/episodes/${episode!.id}/progress`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ positionSeconds: 80, durationSeconds: 100 }),
+    });
+    expect(await atCredits.json()).toEqual({ watched: true, progress: null });
   }, 60_000);
 });

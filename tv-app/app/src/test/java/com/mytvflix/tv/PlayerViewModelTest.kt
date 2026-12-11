@@ -23,6 +23,7 @@ import com.mytvflix.tv.server.HttpServerClient
 import com.mytvflix.tv.server.MovieDetail
 import com.mytvflix.tv.player.INTRO_CHECK_INTERVAL_MS
 import com.mytvflix.tv.player.INTRO_LOOKUP_INTERVAL_MS
+import com.mytvflix.tv.server.Credits
 import com.mytvflix.tv.server.Intro
 import com.mytvflix.tv.server.IntroStatus
 import com.mytvflix.tv.server.Version
@@ -80,6 +81,8 @@ class PlayerViewModelTest {
         sidecars: String = "",
         subtitleOffsetMs: Int = 0,
         intro: String = "null",
+        credits: String = "null",
+        postCreditsScene: Boolean = false,
     ): Version {
         routes.json(
             "/v1/titles/$movieId",
@@ -87,7 +90,8 @@ class PlayerViewModelTest {
                  {"id":"v-$movieId","fileName":"Black Gold (2026).mkv","path":"Black Gold (2026).mkv","size":100,
                   "durationSeconds":7200,"width":1920,"height":1080,"audioTracks":[],"subtitleTracks":[],
                   "sidecarSubtitles":[$sidecars],"streamUrl":"/v1/versions/v-$movieId/stream",
-                  "subtitleOffsetMs":$subtitleOffsetMs,"intro":$intro}]}""",
+                  "subtitleOffsetMs":$subtitleOffsetMs,"intro":$intro,
+                  "credits":$credits,"postCreditsScene":$postCreditsScene}]}""",
         )
         val movie = client().title(movieId) as MovieDetail
         advanceUntilIdle()
@@ -718,6 +722,163 @@ class PlayerViewModelTest {
 
         assertNull(player.state.value.nextEpisode)
         assertNull(player.state.value.playNext)
+    }
+
+    // ---- Credits & Post-credits scene ----
+
+    @Test
+    fun `when Credits start with no Post-credits scene, Next episode counts down and plays the next Episode`() = runTest(dispatcher) {
+        nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+        val version = versionOf("m1", credits = """{"startSeconds":1200.0,"endSeconds":1260.0}""", postCreditsScene = false)
+        assertEquals(Credits(1200.0, 1260.0), version.credits)
+        assertFalse(version.postCreditsScene)
+        val player = playing(Playback(Watchable.Episode("e1"), version, episodeOf = inDark))
+
+        position = PlaybackPosition(1190.0, 1260.0)
+        player.onPlayingChanged(true)
+        advanceTimeBy(1)
+        assertNull(player.state.value.creditsPrompt)
+
+        position = PlaybackPosition(1200.5, 1260.0)
+        advanceTimeBy(INTRO_CHECK_INTERVAL_MS)
+        val prompt = player.state.value.creditsPrompt!!
+        assertFalse(prompt.postCreditsScene)
+        assertEquals("Lies", prompt.episode!!.displayName)
+        assertEquals(10, prompt.secondsLeft)
+        assertEquals("Next episode in 10 seconds", prompt.message)
+
+        advanceTimeBy(9_000)
+        assertEquals("Next episode in 1 second", player.state.value.creditsPrompt!!.message)
+        assertNull(player.state.value.playNext)
+
+        advanceTimeBy(1_000)
+        assertEquals(Watchable.Episode("e2"), player.state.value.playNext!!.item)
+        assertNull(player.state.value.creditsPrompt)
+        player.onExit()
+    }
+
+    @Test
+    fun `Watch credits dismisses the Credits panel and stops the countdown so playback goes on`() = runTest(dispatcher) {
+        nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+        val version = blackGold.copy(credits = Credits(1200.0, 1260.0), postCreditsScene = false)
+        val player = playing(Playback(Watchable.Episode("e1"), version, episodeOf = inDark))
+
+        position = PlaybackPosition(1201.0, 1260.0)
+        player.onPlayingChanged(true)
+        advanceTimeBy(1)
+        assertEquals(10, player.state.value.creditsPrompt!!.secondsLeft)
+
+        player.watchCredits()
+        assertNull(player.state.value.creditsPrompt)
+
+        // Playback stays in Credits: the panel does not pop back up and the next Episode does not play.
+        position = PlaybackPosition(1220.0, 1260.0)
+        advanceTimeBy(30_000)
+        assertNull(player.state.value.creditsPrompt)
+        assertNull(player.state.value.playNext)
+
+        // Seeking back before the Credits and reaching them again offers the panel again.
+        position = PlaybackPosition(1100.0, 1260.0)
+        advanceTimeBy(INTRO_CHECK_INTERVAL_MS)
+        position = PlaybackPosition(1201.0, 1260.0)
+        advanceTimeBy(INTRO_CHECK_INTERVAL_MS)
+        assertEquals(10, player.state.value.creditsPrompt!!.secondsLeft)
+
+        // Choosing Next episode plays it at once.
+        player.playNextEpisodeNow()
+        assertNull(player.state.value.creditsPrompt)
+        assertEquals(Watchable.Episode("e2"), player.state.value.playNext!!.item)
+        player.onExit()
+    }
+
+    @Test
+    fun `with a Post-credits scene, the panel never counts down, offers Skip to scene, and keeps the end-of-file countdown after`() =
+        runTest(dispatcher) {
+            nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+            val version = versionOf("m1", credits = """{"startSeconds":1200.0,"endSeconds":1260.0}""", postCreditsScene = true)
+            assertTrue(version.postCreditsScene)
+            val player = playing(Playback(Watchable.Episode("e1"), version, episodeOf = inDark))
+
+            position = PlaybackPosition(1201.0, 1320.0)
+            player.onPlayingChanged(true)
+            advanceTimeBy(1)
+            val prompt = player.state.value.creditsPrompt!!
+            assertTrue(prompt.postCreditsScene)
+            assertNull(prompt.secondsLeft)
+            assertEquals("There's a scene after the credits", prompt.message)
+            assertEquals("Lies", prompt.episode!!.displayName)
+
+            // Wait well past 10 s: never auto-plays over the Post-credits scene.
+            advanceTimeBy(60_000)
+            assertNull(player.state.value.playNext)
+            assertTrue(player.state.value.creditsPrompt!!.postCreditsScene)
+
+            // Skip to scene jumps to the end of the Credits and dismisses the panel.
+            assertEquals(1_260_000L, player.skipToPostCreditsScene())
+            assertNull(player.state.value.creditsPrompt)
+
+            // After the Post-credits scene ends, the normal end-of-file countdown runs.
+            position = PlaybackPosition(1320.0, 1320.0)
+            player.onEnded()
+            advanceTimeBy(1)
+            assertEquals("Next episode in 10 seconds", player.state.value.nextEpisode!!.message)
+            advanceTimeBy(10_000)
+            assertEquals(Watchable.Episode("e2"), player.state.value.playNext!!.item)
+            player.onExit()
+        }
+
+    @Test
+    fun `the Post-credits scene panel hides once the scene begins, and still shows on the last Episode`() = runTest(dispatcher) {
+        nextEpisode("e9", next = null)
+        val version = blackGold.copy(credits = Credits(1200.0, 1260.0), postCreditsScene = true)
+        val player = playing(Playback(Watchable.Episode("e9"), version, episodeOf = inDark))
+
+        position = PlaybackPosition(1205.0, 1320.0)
+        player.onPlayingChanged(true)
+        advanceTimeBy(1)
+        val prompt = player.state.value.creditsPrompt!!
+        assertTrue(prompt.postCreditsScene)
+        assertNull(prompt.episode)
+
+        position = PlaybackPosition(1260.0, 1320.0)
+        advanceTimeBy(INTRO_CHECK_INTERVAL_MS)
+        assertNull(player.state.value.creditsPrompt)
+        player.onExit()
+    }
+
+    @Test
+    fun `without Credits found, nothing shows during playback and the end-of-file countdown behaves as before`() = runTest(dispatcher) {
+        nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+        val player = playing(Playback(Watchable.Episode("e1"), blackGold, episodeOf = inDark))
+
+        position = PlaybackPosition(1250.0, 1260.0)
+        player.onPlayingChanged(true)
+        advanceTimeBy(15_000)
+        assertNull(player.state.value.creditsPrompt)
+        assertNull(player.state.value.playNext)
+
+        player.onEnded()
+        advanceTimeBy(1)
+        assertEquals(10, player.state.value.nextEpisode!!.secondsLeft)
+        player.onExit()
+    }
+
+    @Test
+    fun `an Episode that starts before the Server has found its Credits gets the panel once found`() = runTest(dispatcher) {
+        nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+        routes.json(
+            "/v1/titles/s1/seasons/1",
+            """{"seriesId":"s1","number":1,"episodes":[{"id":"e1","season":1,"episode":1,"streamUrl":"/v1/episodes/e1/stream",
+                "versions":[{"id":"v1","fileName":"x.mkv","path":"x.mkv","size":100,"streamUrl":"/v1/versions/v1/stream",
+                "credits":{"startSeconds":1200.0,"endSeconds":1260.0},"creditsStatus":"found","postCreditsScene":false}]}]}""",
+        )
+        val player = playing(Playback(Watchable.Episode("e1"), blackGold.copy(creditsStatus = IntroStatus.Queued), episodeOf = inDark))
+        position = PlaybackPosition(1205.0, 1260.0)
+        player.onPlayingChanged(true)
+        advanceTimeBy(INTRO_LOOKUP_INTERVAL_MS + INTRO_CHECK_INTERVAL_MS)
+
+        assertEquals(10, player.state.value.creditsPrompt!!.secondsLeft)
+        player.onExit()
     }
 
     @Test

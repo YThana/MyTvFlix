@@ -236,15 +236,20 @@ class HttpServerClient(
         },
         subtitleOffsetMs = subtitleOffsetMs,
         intro = intro?.let { Intro(it.startSeconds, it.endSeconds) },
-        introStatus = when (introStatus) {
-            "found" -> IntroStatus.Found
-            "none" -> IntroStatus.None
-            "checking" -> IntroStatus.Checking
-            "queued" -> IntroStatus.Queued
-            "waiting" -> IntroStatus.Waiting
-            else -> null
-        },
+        introStatus = introStatus.toIntroStatus(),
+        credits = credits?.let { Credits(it.startSeconds, it.endSeconds) },
+        creditsStatus = creditsStatus.toIntroStatus(),
+        postCreditsScene = postCreditsScene,
     )
+
+    private fun String?.toIntroStatus(): IntroStatus? = when (this) {
+        "found" -> IntroStatus.Found
+        "none" -> IntroStatus.None
+        "checking" -> IntroStatus.Checking
+        "queued" -> IntroStatus.Queued
+        "waiting" -> IntroStatus.Waiting
+        else -> null
+    }
 
     private suspend fun get(path: String): String = send(path) { it }
 
@@ -420,6 +425,9 @@ class HttpServerClient(
         val subtitleOffsetMs: Int = 0,
         val intro: IntroJson? = null,
         val introStatus: String? = null,
+        val credits: IntroJson? = null,
+        val creditsStatus: String? = null,
+        val postCreditsScene: Boolean = false,
     )
 
     @Serializable

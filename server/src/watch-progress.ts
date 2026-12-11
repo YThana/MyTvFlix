@@ -1,8 +1,9 @@
 // Watch Progress and Watched: the Server-side rules, in one place (Continue Watching builds on them).
 //
 // - One household, no profiles: each Movie or Episode has at most one Watch Progress.
-// - Passing 90% of the duration marks it Watched and clears its Watch Progress. Playing a
-//   Watched one again keeps it Watched and gives it new Watch Progress.
+// - Passing 90% of the duration (or reaching an Episode's Credits, when known) marks it Watched
+//   and clears its Watch Progress. Playing a Watched one again keeps it Watched and gives it new
+//   Watch Progress.
 // - It belongs to the Movie or Episode id (see identity.ts), never a Version or a file path,
 //   so renaming or moving the file keeps it. When a file's Movie or Episode gets a new id
 //   (its Title got a Match), the Library Store's rescan moves the Watch Progress along.
@@ -67,7 +68,10 @@ export class WatchProgress {
     const latest = this.store.latestWatchProgressUpdate();
     if (latest !== undefined && now <= latest) now = latest + 1;
     const before = this.store.watchProgress(itemId);
-    const finished = positionSeconds >= durationSeconds * WATCHED_AT;
+    const creditsStart = kind === "episode" ? this.creditsStartOf(itemId) : undefined;
+    const finished =
+      positionSeconds >= durationSeconds * WATCHED_AT ||
+      (creditsStart !== undefined && creditsStart > 0 && positionSeconds >= creditsStart);
     const row: WatchProgressRow = {
       itemId,
       kind,
@@ -125,6 +129,15 @@ export class WatchProgress {
       .slice(ids.indexOf(episode.id) + 1)
       .map((id) => this.store.episode(id))
       .filter((e): e is EpisodeRow => e !== undefined);
+  }
+
+  /** Where the Episode's Credits start (of its playing Version, or any Version that has them), if known. */
+  private creditsStartOf(episodeId: string): number | undefined {
+    for (const version of this.store.versionsOf("episode", episodeId)) {
+      const credits = this.store.credits(version);
+      if (credits) return credits.startSeconds;
+    }
+    return undefined;
   }
 }
 
