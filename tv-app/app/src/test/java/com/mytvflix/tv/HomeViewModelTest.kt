@@ -3,7 +3,7 @@ package com.mytvflix.tv
 import com.mytvflix.tv.library.HomeAction
 import com.mytvflix.tv.library.HomeState
 import com.mytvflix.tv.library.HomeViewModel
-import com.mytvflix.tv.library.TvAppUpdateState
+import com.mytvflix.tv.update.TvAppUpdateState
 import com.mytvflix.tv.player.EpisodeOf
 import com.mytvflix.tv.server.HttpServerClient
 import com.mytvflix.tv.server.Watchable

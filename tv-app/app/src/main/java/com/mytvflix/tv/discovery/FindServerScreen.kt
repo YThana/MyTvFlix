@@ -1,16 +1,20 @@
 package com.mytvflix.tv.discovery
 
+import android.content.ActivityNotFoundException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,21 +33,23 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.mytvflix.tv.R
 import com.mytvflix.tv.server.ServerClient
-import com.mytvflix.tv.ui.CenteredLogo
-import com.mytvflix.tv.ui.RaisedColor
-import com.mytvflix.tv.ui.SurfaceColor
-import com.mytvflix.tv.ui.Wordmark
-import com.mytvflix.tv.ui.SecondaryButton
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.mytvflix.tv.ui.CantFindServer
+import com.mytvflix.tv.ui.CenteredLogo
 import com.mytvflix.tv.ui.FocusBorder
 import com.mytvflix.tv.ui.Muted
 import com.mytvflix.tv.ui.OnBackground
+import com.mytvflix.tv.ui.RaisedColor
+import com.mytvflix.tv.ui.SecondaryButton
+import com.mytvflix.tv.ui.SurfaceColor
+import com.mytvflix.tv.ui.Wordmark
+import com.mytvflix.tv.update.TvAppUpdateState
+import com.mytvflix.tv.update.UpdateActions
+import com.mytvflix.tv.update.UpdateBanner
+import com.mytvflix.tv.update.rememberInstallSettingsOpener
 
 /**
  * Finds the Server: a short search, then the Server Picker ("Which Server?") or the Server Not Found
- * screen. With [switching], it is the TV App's settings page for switching Server.
+ * screen. With [switching], it is the TV App's settings page for switching Server and checking for updates.
  */
 @Composable
 fun FindServerScreen(
@@ -50,8 +57,34 @@ fun FindServerScreen(
     switching: Boolean,
     onConnected: (ServerClient) -> Unit,
     onTypeAddress: () -> Unit,
+    appVersion: String? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val checkingUpdates by viewModel.checkingUpdates.collectAsStateWithLifecycle()
+    val updateCheckMessage by viewModel.updateCheckMessage.collectAsStateWithLifecycle()
+    val confirmUpdate by viewModel.confirmUpdate.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val openInstallSettings = rememberInstallSettingsOpener(
+        onPermissionReturned = viewModel::onInstallPermissionReturned,
+        onSettingsUnavailable = viewModel::onSettingsUnavailable,
+    )
+    val updateActions = UpdateActions(
+        onStartUpdate = viewModel::startUpdate,
+        onOpenSettings = openInstallSettings,
+        onCancel = viewModel::cancelUpdate,
+    )
+
+    LaunchedEffect(confirmUpdate) {
+        val intent = confirmUpdate ?: return@LaunchedEffect
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            viewModel.onConfirmUpdateUnavailable()
+        }
+        viewModel.onConfirmUpdateHandled()
+    }
 
     LaunchedEffect(state) {
         (state as? FindServerState.Connected)?.let { onConnected(it.client) }
@@ -65,7 +98,7 @@ fun FindServerScreen(
     }
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Wordmark()
         if (switching) {
@@ -78,10 +111,58 @@ fun FindServerScreen(
             is FindServerState.ChooseServer -> ServerPicker(s, switching, viewModel::choose, viewModel::tryAgain, onTypeAddress)
             FindServerState.ServerNotFound -> CantFindServer(viewModel::tryAgain, otherAction = "Type address" to onTypeAddress)
         }
+        if (switching && viewModel.canCheckUpdates) {
+            UpdatesSection(
+                appVersion = appVersion,
+                updateState = updateState,
+                checking = checkingUpdates,
+                checkMessage = updateCheckMessage,
+                actions = updateActions,
+                onCheckNow = viewModel::checkForUpdates,
+            )
+        }
         if (switching) {
             Spacer(Modifier.weight(1f))
             TmdbNotice()
         }
+    }
+}
+
+@Composable
+private fun UpdatesSection(
+    appVersion: String?,
+    updateState: TvAppUpdateState,
+    checking: Boolean,
+    checkMessage: String?,
+    actions: UpdateActions,
+    onCheckNow: () -> Unit,
+) {
+    val activeInstall = updateState is TvAppUpdateState.NeedsPermission ||
+        updateState is TvAppUpdateState.Downloading ||
+        updateState is TvAppUpdateState.Installing
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(720.dp)) {
+        if (!activeInstall) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SecondaryButton(
+                    text = if (checking) "Checking…" else "Check for updates",
+                    onClick = onCheckNow,
+                    enabled = !checking,
+                )
+                val statusText = when {
+                    checking -> "Checking your Server for a newer TV App…"
+                    checkMessage != null -> checkMessage
+                    appVersion != null -> "TV App $appVersion"
+                    else -> null
+                }
+                statusText?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted)
+                }
+            }
+        }
+        UpdateBanner(updateState, actions)
     }
 }
 
@@ -99,7 +180,7 @@ private fun TmdbNotice() {
 }
 
 @Composable
-private fun ServerPicker(
+private fun ColumnScope.ServerPicker(
     state: FindServerState.ChooseServer,
     switching: Boolean,
     onChoose: (DiscoveredServer) -> Unit,
@@ -120,7 +201,7 @@ private fun ServerPicker(
     LazyColumn(
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.width(720.dp),
+        modifier = Modifier.width(720.dp).weight(1f, fill = false),
     ) {
         itemsIndexed(state.servers, key = { _, s -> s.id ?: s.address }) { index, server ->
             val current = server.id != null && server.id == state.currentId
@@ -163,5 +244,3 @@ private fun ServerPicker(
         SecondaryButton("Type address", onClick = onTypeAddress)
     }
 }
-
-

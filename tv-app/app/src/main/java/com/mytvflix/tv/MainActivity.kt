@@ -132,8 +132,8 @@ private sealed interface Screen {
     /** Finding the Server when the TV App starts. */
     data object FindServer : Screen
 
-    /** The TV App's settings: switch Server. [visit] gives each visit a fresh search. */
-    data class SwitchServer(val visit: Long = System.nanoTime()) : Screen
+    /** The TV App's settings: switch Server and check for updates. [visit] gives each visit a fresh search. */
+    data class SwitchServer(val currentClient: ServerClient? = null, val visit: Long = System.nanoTime()) : Screen
 
     /** Typing the Server's address by hand: the backup when discovery finds nothing. */
     data object ServerAddress : Screen
@@ -233,11 +233,20 @@ private fun ScreenContent(
     when (screen) {
         Screen.FindServer, is Screen.SwitchServer -> {
             val switching = screen is Screen.SwitchServer
+            val currentClient = (screen as? Screen.SwitchServer)?.currentClient
             val viewModel: FindServerViewModel = viewModel(
                 key = "find-server:$screen",
                 factory = viewModelFactory {
                     initializer {
-                        FindServerViewModel(discovery, lastServer, clientFor = clientFor, switching = switching)
+                        FindServerViewModel(
+                            discovery = discovery,
+                            store = lastServer,
+                            clientFor = clientFor,
+                            switching = switching,
+                            currentClient = currentClient,
+                            appVersion = appVersion,
+                            installer = installer,
+                        )
                     }
                 },
             )
@@ -246,6 +255,7 @@ private fun ScreenContent(
                 switching = switching,
                 onConnected = openLibrary,
                 onTypeAddress = { backStack += Screen.ServerAddress },
+                appVersion = appVersion,
             )
         }
 
@@ -263,7 +273,7 @@ private fun ScreenContent(
                 key = screen.stateKey,
                 factory = viewModelFactory { initializer { PairingViewModel(screen.client) } },
             )
-            PairingScreen(viewModel, onApproved = openLibrary, onSwitchServer = { backStack += Screen.SwitchServer() })
+            PairingScreen(viewModel, onApproved = openLibrary, onSwitchServer = { backStack += Screen.SwitchServer(screen.client) })
         }
 
         is Screen.Home -> {
@@ -278,7 +288,7 @@ private fun ScreenContent(
                 onOpenSeries = { backStack += Screen.Series(screen.client, it) },
                 onSearch = { backStack += Screen.Search(screen.client) },
                 onBrowseAll = { backStack += Screen.Browse(screen.client, it) },
-                onSwitchServer = { backStack += Screen.SwitchServer() },
+                onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
             )
         }
 
@@ -291,7 +301,7 @@ private fun ScreenContent(
                 viewModel,
                 onOpenMovie = { backStack += Screen.Movie(screen.client, it) },
                 onOpenSeries = { backStack += Screen.Series(screen.client, it) },
-                onSwitchServer = { backStack += Screen.SwitchServer() },
+                onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
             )
         }
 
@@ -304,7 +314,7 @@ private fun ScreenContent(
                 viewModel,
                 onOpenMovie = { backStack += Screen.Movie(screen.client, it) },
                 onOpenSeries = { backStack += Screen.Series(screen.client, it) },
-                onSwitchServer = { backStack += Screen.SwitchServer() },
+                onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
             )
         }
 
@@ -316,7 +326,7 @@ private fun ScreenContent(
             MovieScreen(
                 viewModel,
                 onPlay = { backStack += Screen.Player(screen.client, it) },
-                onSwitchServer = { backStack += Screen.SwitchServer() },
+                onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
             )
         }
 
@@ -328,7 +338,7 @@ private fun ScreenContent(
             SeriesScreen(
                 viewModel,
                 onPlay = { backStack += Screen.Player(screen.client, it) },
-                onSwitchServer = { backStack += Screen.SwitchServer() },
+                onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
             )
         }
 

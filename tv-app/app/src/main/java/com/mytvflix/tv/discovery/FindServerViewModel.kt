@@ -1,9 +1,13 @@
 package com.mytvflix.tv.discovery
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytvflix.tv.server.ServerClient
 import com.mytvflix.tv.server.ServerUnreachableException
+import com.mytvflix.tv.update.TvAppInstaller
+import com.mytvflix.tv.update.TvAppUpdateController
+import com.mytvflix.tv.update.TvAppUpdateState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +42,8 @@ sealed interface FindServerState {
 
 /**
  * Screen logic for finding the Server: when the TV App starts ([switching] false), and when
- * switching Server from the TV App's settings ([switching] true, which always shows the Server Picker).
+ * opening the TV App's Settings ([switching] true, which always shows the Server Picker and, when
+ * connected to a [currentClient], lets the viewer check for and install TV App updates).
  *
  * On start it searches the home Wi-Fi for [searchWindowMs]. The remembered Server is used as soon
  * as it is found, at its new address. Otherwise, after the search: the remembered Server at its last
@@ -50,9 +55,30 @@ class FindServerViewModel(
     private val clientFor: (address: String) -> ServerClient,
     private val switching: Boolean = false,
     private val searchWindowMs: Long = DEFAULT_SEARCH_WINDOW_MS,
+    currentClient: ServerClient? = null,
+    appVersion: String? = null,
+    installer: TvAppInstaller? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<FindServerState>(FindServerState.Searching)
     val state: StateFlow<FindServerState> = _state.asStateFlow()
+
+    private val _confirmUpdate = MutableStateFlow<Intent?>(null)
+    val confirmUpdate: StateFlow<Intent?> = _confirmUpdate.asStateFlow()
+
+    private val updater = currentClient?.let {
+        TvAppUpdateController(
+            scope = viewModelScope,
+            client = it,
+            appVersion = appVersion,
+            installer = installer,
+            onConfirmUpdate = { intent -> _confirmUpdate.value = intent },
+        )
+    }
+
+    val canCheckUpdates: Boolean = updater != null && appVersion != null
+    val updateState: StateFlow<TvAppUpdateState> = updater?.state ?: MutableStateFlow(TvAppUpdateState.UpToDate)
+    val checkingUpdates: StateFlow<Boolean> = updater?.checking ?: MutableStateFlow(false)
+    val updateCheckMessage: StateFlow<String?> = updater?.checkMessage ?: MutableStateFlow(null)
 
     private var search: Job? = null
 
@@ -62,6 +88,35 @@ class FindServerViewModel(
 
     /** Searches again, e.g. after the computer has been switched on. */
     fun tryAgain() = find()
+
+    /** Checks the connected Server right now for a newer TV App version. */
+    fun checkForUpdates() {
+        updater?.checkNow()
+    }
+
+    fun startUpdate() {
+        updater?.startUpdate()
+    }
+
+    fun onInstallPermissionReturned() {
+        updater?.onInstallPermissionReturned()
+    }
+
+    fun onSettingsUnavailable() {
+        updater?.onSettingsUnavailable()
+    }
+
+    fun onConfirmUpdateUnavailable() {
+        updater?.onConfirmUpdateUnavailable()
+    }
+
+    fun cancelUpdate() {
+        updater?.cancelUpdate()
+    }
+
+    fun onConfirmUpdateHandled() {
+        _confirmUpdate.value = null
+    }
 
     /** Connects to the Server picked in the Server Picker. */
     fun choose(server: DiscoveredServer) {
