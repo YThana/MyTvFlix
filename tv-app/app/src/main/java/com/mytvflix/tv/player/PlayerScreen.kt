@@ -14,7 +14,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
@@ -25,10 +24,6 @@ import com.mytvflix.tv.ui.Inter
 import com.mytvflix.tv.ui.RaisedColor
 import com.mytvflix.tv.ui.Soft
 import android.view.LayoutInflater
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.BackgroundColorSpan
-import android.text.style.ForegroundColorSpan
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -206,15 +201,15 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
     }
 
     // The viewer's subtitle style, on the subtitles as soon as the player's view is there and at each change.
-    // The subtitles' own colours are taken off each line first, or they would win over the viewer's colour.
+    // Cues are prepared before reaching the view (stripping embedded colours and stacking simultaneous cues).
     // (Added after the player's view has its player, this listener runs after the view's own and has the last word.)
     DisposableEffect(playerView, state.subtitleStyle) {
         val subtitles = playerView?.subtitleView
         subtitles?.show(state.subtitleStyle)
-        subtitles?.setCues(player.currentCues.cues.withoutColours())
+        subtitles?.setCues(player.currentCues.cues.prepareForDisplay())
         val listener = object : Player.Listener {
             override fun onCues(cueGroup: CueGroup) {
-                subtitles?.setCues(cueGroup.cues.withoutColours())
+                subtitles?.setCues(cueGroup.cues.prepareForDisplay())
             }
         }
         if (subtitles != null) player.addListener(listener)
@@ -737,20 +732,6 @@ private fun StyleRow(label: String, value: String, onClick: () -> Unit) {
         trailing = { Text(value, style = PanelTextStyle.copy(fontSize = 13.sp), color = Muted) },
         modifier = Modifier.semantics { contentDescription = "$label: $value" },
     )
-}
-
-/**
- * The lines without the colours the subtitle file gives them (an ASS file's style, an SRT's
- * <font color>), so the viewer's colour and background show. Italics, bold and placing are kept.
- */
-private fun List<Cue>.withoutColours(): List<Cue> = map { cue ->
-    // A picture subtitle (DVD, Blu-ray) has no text: it is shown as it is.
-    val text = cue.text ?: return@map cue
-    val plain = if (text !is Spanned) text else SpannableString(text).apply {
-        for (span in getSpans(0, length, ForegroundColorSpan::class.java)) removeSpan(span)
-        for (span in getSpans(0, length, BackgroundColorSpan::class.java)) removeSpan(span)
-    }
-    cue.buildUpon().setText(plain).clearWindowColor().build()
 }
 
 /** Puts [style] on the player's subtitles: the viewer's size, colour and background, over the file's own sizes. */
