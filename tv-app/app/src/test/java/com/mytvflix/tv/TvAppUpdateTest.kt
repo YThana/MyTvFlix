@@ -2,9 +2,12 @@ package com.mytvflix.tv
 
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import com.mytvflix.tv.discovery.DiscoveredServer
+import com.mytvflix.tv.discovery.FindServerViewModel
+import com.mytvflix.tv.discovery.ServerDiscovery
 import com.mytvflix.tv.library.HomeAction
 import com.mytvflix.tv.library.HomeViewModel
-import com.mytvflix.tv.library.TvAppUpdateState
+import com.mytvflix.tv.update.TvAppUpdateState
 import com.mytvflix.tv.server.HttpServerClient
 import com.mytvflix.tv.server.ServerAccess
 import com.mytvflix.tv.update.InstallResult
@@ -14,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -276,5 +280,74 @@ class TvAppUpdateTest {
         assertNull(
             (installResultFrom(PackageInstaller.STATUS_PENDING_USER_ACTION, null, null) as? InstallResult.NeedsConfirmation),
         )
+    }
+
+    private fun settingsViewModel(
+        appVersion: String = "0.2.0",
+        installer: TvAppInstaller = installer(),
+        currentClient: HttpServerClient = client(),
+    ) = FindServerViewModel(
+        discovery = object : ServerDiscovery {
+            override fun servers(): Flow<List<DiscoveredServer>> = emptyFlow()
+        },
+        store = InMemoryLastServerStore(),
+        clientFor = { HttpServerClient(it, ioDispatcher = dispatcher) },
+        switching = true,
+        searchWindowMs = 0L,
+        currentClient = currentClient,
+        appVersion = appVersion,
+        installer = installer,
+    )
+
+    @Test
+    fun `settings Check for updates finds a newer version on demand and installs it`() = runTest(dispatcher) {
+        routes.json("/v1/server", """{"id":"mac","name":"Mac mini","version":"0.2.0"}""")
+        serveApk()
+        val fakeInstaller = installer()
+        val viewModel = settingsViewModel(appVersion = "0.2.0", installer = fakeInstaller)
+        advanceUntilIdle()
+
+        // First check: Server is on the same version.
+        viewModel.checkForUpdates()
+        advanceUntilIdle()
+        assertFalse(viewModel.checkingUpdates.value)
+        assertEquals(TvAppUpdateState.UpToDate, viewModel.updateState.value)
+        assertEquals("Up to date (MyTvFlix 0.2.0).", viewModel.updateCheckMessage.value)
+
+        // Server updates to 0.3.0; checking again picks it up immediately.
+        routes.json("/v1/server", """{"id":"mac","name":"Mac mini","version":"0.3.0"}""")
+        viewModel.checkForUpdates()
+        advanceUntilIdle()
+        assertEquals(TvAppUpdateState.Available("0.3.0"), viewModel.updateState.value)
+        assertNull(viewModel.updateCheckMessage.value)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+        assertEquals(TvAppUpdateState.Installing("0.3.0"), viewModel.updateState.value)
+        assertArrayEquals(apkBytes, fakeInstaller.installedBytes.single())
+    }
+
+    @Test
+    fun `settings Check for updates says when the Server is older or unreachable`() = runTest(dispatcher) {
+        routes.json("/v1/server", """{"id":"mac","name":"Mac mini","version":"0.1.0"}""")
+        val viewModel = settingsViewModel(appVersion = "0.2.0")
+        advanceUntilIdle()
+
+        viewModel.checkForUpdates()
+        advanceUntilIdle()
+        assertTrue(viewModel.updateState.value is TvAppUpdateState.ServerOutOfDate)
+        assertNull(viewModel.updateCheckMessage.value)
+
+        // Server goes away: checking reports that cleanly.
+        val gone = MockWebServer().apply { start() }
+        val goneClient = HttpServerClient(gone.url("/").toString(), ioDispatcher = dispatcher)
+        gone.close()
+        val unreachableVm = settingsViewModel(appVersion = "0.2.0", currentClient = goneClient)
+        advanceUntilIdle()
+
+        unreachableVm.checkForUpdates()
+        advanceUntilIdle()
+        assertFalse(unreachableVm.checkingUpdates.value)
+        assertEquals("Can't reach the Server to check for updates.", unreachableVm.updateCheckMessage.value)
     }
 }
