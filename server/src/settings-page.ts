@@ -675,7 +675,8 @@ async function refreshTvs() {
     $("tv-update").textContent = [
       behind.length === 0 ? ""
         : behind.map((tv) => tv.name).join(", ") + (behind.length === 1 ? " has" : " have") + " an older TV App than this Server (" + serverVersion +
-          "), so some things may not work: " + (canInstall ? "select Update next to it." : "update the TV App (mytvflix tv install)."),
+          "), so some things may not work: open MyTvFlix on the TV and select Update on its Home screen" +
+          (canInstall ? " (or select Update next to it here)." : " (or run mytvflix tv install)."),
       ahead.length === 0 ? ""
         : ahead.map((tv) => tv.name).join(", ") + (ahead.length === 1 ? " has" : " have") + " a newer TV App than this Server: update the Server.",
     ].filter(Boolean).join(" ");

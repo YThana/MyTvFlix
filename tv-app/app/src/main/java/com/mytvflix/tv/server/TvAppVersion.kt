@@ -34,12 +34,21 @@ fun compareVersions(a: String, b: String): Int {
     return 0
 }
 
-/**
- * What Home says when this TV App and the Server it uses have different versions (they must be the
- * same to work together), or null when they match.
- */
-fun versionNotice(appVersion: String, serverVersion: String): String? = when {
-    compareVersions(serverVersion, appVersion) > 0 -> "A newer TV App is ready: update it from the computer's settings page."
-    compareVersions(serverVersion, appVersion) < 0 -> "This TV App is newer than MyTvFlix on the computer: update MyTvFlix there."
-    else -> null
+/** Where this TV App's version stands against the Server's (they must match to work together). */
+sealed interface VersionStatus {
+    data object Match : VersionStatus
+
+    /** The Server is newer ([serverVersion]): this TV App can update itself from the Server. */
+    data class UpdateAvailable(val serverVersion: String) : VersionStatus
+
+    /** This TV App is newer than the Server: MyTvFlix on the computer needs updating. */
+    data class ServerOutOfDate(val message: String) : VersionStatus
+}
+
+fun checkVersion(appVersion: String, serverVersion: String): VersionStatus = when {
+    compareVersions(serverVersion, appVersion) > 0 -> VersionStatus.UpdateAvailable(serverVersion)
+    compareVersions(serverVersion, appVersion) < 0 -> VersionStatus.ServerOutOfDate(
+        "This TV App is newer than MyTvFlix on the computer: update MyTvFlix there.",
+    )
+    else -> VersionStatus.Match
 }

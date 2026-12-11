@@ -20,7 +20,8 @@ import { RecentTvs } from "./recent-tvs.js";
 import { LibraryStore, type EpisodeRow, type TitleKind, type TitleRow, type VersionRow } from "./library-store.js";
 import { Matcher } from "./matcher.js";
 import { readJson, sendJson } from "./http-json.js";
-import type { TvInstall } from "./tv-install.js";
+import { TvInstallError, type TvInstall } from "./tv-install.js";
+import type { TvAppRelease } from "./tv-app-release.js";
 import { settingsPage, type StartAtLogin } from "./settings-page.js";
 import { ServerSettings } from "./settings.js";
 import { TmdbCatalogue } from "./tmdb-catalogue.js";
@@ -87,6 +88,8 @@ export type ServerOptions = {
   doctor?: () => Promise<CheckResult[]>;
   /** Installing the TV App over the Wi-Fi, on the dashboard (`/api/tv`); without it, that is not offered. */
   tvInstall?: TvInstall;
+  /** The TV App release matching this Server, served at `GET /v1/tv-app` so TVs can update themselves. */
+  tvAppRelease?: TvAppRelease;
   /** The clock pairing requests expire by (see approved-tvs.ts); tests pass a fake one. */
   clock?: () => number;
   /**
@@ -194,6 +197,36 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
     if (isGet && path === "/v1/versions") {
       return sendJson(res, 200, { items: store.allVersions().map((v) => versionJson(store, v, intros)) });
+    }
+
+    // TV App self-update: streams this Server's checked APK (from tv-app/ cache or GitHub Releases) with its SHA-256.
+    if ((isGet || req.method === "HEAD") && path === "/v1/tv-app") {
+      if (!options.tvAppRelease) {
+        return sendJson(res, 404, { error: "TV App update is not available on this Server." });
+      }
+      try {
+        const apk = await options.tvAppRelease.verifiedFile();
+        res.writeHead(200, {
+          "Content-Type": "application/vnd.android.package-archive",
+          "Content-Disposition": `attachment; filename="${apk.fileName}"`,
+          "Content-Length": apk.size,
+          "X-MyTvFlix-Version": apk.version,
+          "X-MyTvFlix-SHA256": apk.sha256,
+          "Cache-Control": "no-store",
+        });
+        if (req.method === "HEAD") {
+          res.end();
+          return;
+        }
+        pipeline(createReadStream(apk.path), res, () => {});
+        return;
+      } catch (error) {
+        if (error instanceof TvInstallError) {
+          const status = /^There is no TV App\b|has no TV App in its SHA256SUMS/.test(error.message) ? 404 : 502;
+          return sendJson(res, status, { error: error.message });
+        }
+        throw error;
+      }
     }
 
     // Home: the featured Title and the rows of the TV App's Home screen

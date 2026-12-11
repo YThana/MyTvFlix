@@ -53,6 +53,8 @@ import com.mytvflix.tv.server.ServerClient
 import com.mytvflix.tv.server.SharedPreferencesAccessTokenStore
 import com.mytvflix.tv.server.TitleKind
 import com.mytvflix.tv.server.tvAppUserAgent
+import com.mytvflix.tv.update.AndroidTvAppInstaller
+import com.mytvflix.tv.update.TvAppInstaller
 import com.mytvflix.tv.ui.Background
 import com.mytvflix.tv.ui.LaunchOverlay
 import androidx.compose.ui.input.key.KeyEventType
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
         val lastServer = SharedPreferencesLastServerStore(this)
         val discovery = NsdServerDiscovery(this)
         val subtitleChoice = SharedPreferencesSubtitleChoiceStore(this)
+        val installer = AndroidTvAppInstaller(this)
         // Names this TV (as set in its settings) and the TV App's version to the Server's dashboard.
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
         val userAgent = tvAppUserAgent(
@@ -111,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) {
-                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access, appVersion)
+                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access, appVersion, installer)
                     if (launching) LaunchOverlay(onDone = { launching = false })
                 }
             }
@@ -182,6 +185,7 @@ private fun TvApp(
     clientFor: (String) -> ServerClient,
     access: ServerAccess,
     appVersion: String,
+    installer: TvAppInstaller,
 ) {
     val backStack = remember { mutableStateListOf<Screen>(Screen.FindServer) }
     val savedStates = rememberSaveableStateHolder()
@@ -209,7 +213,9 @@ private fun TvApp(
     }
 
     val screen = backStack.last()
-    savedStates.SaveableStateProvider(screen.stateKey) { ScreenContent(screen, backStack, openLibrary, lastServer, discovery, subtitleChoice, clientFor, appVersion) }
+    savedStates.SaveableStateProvider(screen.stateKey) {
+        ScreenContent(screen, backStack, openLibrary, lastServer, discovery, subtitleChoice, clientFor, appVersion, installer)
+    }
 }
 
 @Composable
@@ -222,6 +228,7 @@ private fun ScreenContent(
     subtitleChoice: SubtitleChoiceStore,
     clientFor: (String) -> ServerClient,
     appVersion: String,
+    installer: TvAppInstaller,
 ) {
     when (screen) {
         Screen.FindServer, is Screen.SwitchServer -> {
@@ -262,7 +269,7 @@ private fun ScreenContent(
         is Screen.Home -> {
             val viewModel: HomeViewModel = viewModel(
                 key = "home:${screen.client.address}",
-                factory = viewModelFactory { initializer { HomeViewModel(screen.client, appVersion) } },
+                factory = viewModelFactory { initializer { HomeViewModel(screen.client, appVersion, installer) } },
             )
             HomeScreen(
                 viewModel,

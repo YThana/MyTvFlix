@@ -401,3 +401,91 @@ describe("Dashboard: Install the TV App", () => {
     expect(releases.requests).toEqual([]);
   });
 });
+
+describe("TV App self-update route (GET /v1/tv-app, #16)", () => {
+  let folder: MediaFolder | undefined;
+  let server: RunningServer | undefined;
+
+  afterEach(async () => {
+    await server?.close();
+    await folder?.remove();
+    server = folder = undefined;
+  });
+
+  async function start(version = "0.2.0") {
+    folder = await createMediaFolder([]);
+    server = await startTestServer(folder.path, undefined, { tvAppRelease: release(version) });
+  }
+
+  it("serves the checked APK with its version and SHA-256, and caches it for the next TV", async () => {
+    await start();
+
+    const first = await fetch(`${server!.baseUrl}/v1/tv-app`);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("content-type")).toBe("application/vnd.android.package-archive");
+    expect(first.headers.get("content-disposition")).toBe('attachment; filename="MyTvFlix-0.2.0.apk"');
+    expect(first.headers.get("content-length")).toBe(String(APK.length));
+    expect(first.headers.get("x-mytvflix-version")).toBe("0.2.0");
+    expect(first.headers.get("x-mytvflix-sha256")).toBe(sha256(APK));
+    expect(Buffer.from(await first.arrayBuffer())).toEqual(APK);
+    expect(releases.requests).toEqual(["https://releases.example/v0.2.0/SHA256SUMS", "https://releases.example/v0.2.0/MyTvFlix-0.2.0.apk"]);
+
+    // Second TV updating downloads nothing from GitHub.
+    releases.requests = [];
+    const second = await fetch(`${server!.baseUrl}/v1/tv-app`);
+    expect(second.status).toBe(200);
+    expect(Buffer.from(await second.arrayBuffer())).toEqual(APK);
+    expect(releases.requests).toEqual([]);
+
+    const head = await fetch(`${server!.baseUrl}/v1/tv-app`, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("x-mytvflix-sha256")).toBe(sha256(APK));
+    expect((await head.arrayBuffer()).byteLength).toBe(0);
+  });
+
+  it("shares one GitHub download when two TVs update at the same time", async () => {
+    await start();
+
+    const [a, b] = await Promise.all([fetch(`${server!.baseUrl}/v1/tv-app`), fetch(`${server!.baseUrl}/v1/tv-app`)]);
+
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(Buffer.from(await a.arrayBuffer())).toEqual(APK);
+    expect(Buffer.from(await b.arrayBuffer())).toEqual(APK);
+    expect(releases.requests).toEqual(["https://releases.example/v0.2.0/SHA256SUMS", "https://releases.example/v0.2.0/MyTvFlix-0.2.0.apk"]);
+  });
+
+  it("refuses to serve an APK that doesn't match SHA256SUMS, and keeps nothing", async () => {
+    await start();
+    releases.files["v0.2.0/MyTvFlix-0.2.0.apk"] = Buffer.concat([APK, Buffer.from(" tampered")]);
+
+    const response = await fetch(`${server!.baseUrl}/v1/tv-app`);
+
+    expect(response.status).toBe(502);
+    expect((await response.json()).error).toMatch(/doesn't match the checksum its release gives \(SHA256SUMS\)/);
+    expect(await readdir(join(dataFolder, "tv-app"))).toEqual([]);
+  });
+
+  it("answers 404 with a clear error when this Server's version has no GitHub release", async () => {
+    await start("0.1.0");
+
+    const response = await fetch(`${server!.baseUrl}/v1/tv-app`);
+
+    expect(response.status).toBe(404);
+    expect((await response.json()).error).toMatch(/There is no TV App 0\.1\.0 on GitHub Releases/);
+  });
+
+  it("sits behind Only approved TVs and does not touch GitHub for unapproved devices", async () => {
+    await start();
+    const enable = await fetch(`${server!.settingsUrl}/api/approved-tvs`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on: true }),
+    });
+    expect(enable.status).toBe(200);
+
+    const refused = await fetch(`${server!.baseUrl}/v1/tv-app`);
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({ error: "approval-needed" });
+    expect(releases.requests).toEqual([]);
+  });
+});

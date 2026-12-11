@@ -117,6 +117,7 @@ export async function startTestServer(
     keepAwakeSetting,
     doctor,
     tvInstall,
+    tvAppRelease,
     clock,
     updates,
   }: {
@@ -133,6 +134,7 @@ export async function startTestServer(
     keepAwakeSetting?: boolean;
     doctor?: ServerOptions["doctor"];
     tvInstall?: ServerOptions["tvInstall"];
+    tvAppRelease?: ServerOptions["tvAppRelease"];
     clock?: ServerOptions["clock"];
     updates?: ServerOptions["updates"];
   } = {},
@@ -158,6 +160,7 @@ export async function startTestServer(
     keepAwakeSetting,
     doctor,
     tvInstall,
+    tvAppRelease,
     clock,
     updates,
   });

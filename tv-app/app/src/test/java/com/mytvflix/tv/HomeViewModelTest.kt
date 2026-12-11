@@ -3,6 +3,7 @@ package com.mytvflix.tv
 import com.mytvflix.tv.library.HomeAction
 import com.mytvflix.tv.library.HomeState
 import com.mytvflix.tv.library.HomeViewModel
+import com.mytvflix.tv.library.TvAppUpdateState
 import com.mytvflix.tv.player.EpisodeOf
 import com.mytvflix.tv.server.HttpServerClient
 import com.mytvflix.tv.server.Watchable
@@ -105,16 +106,21 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `says when the Server has a newer version than this TV App (#13)`() = runTest(dispatcher) {
+    fun `offers to update when the Server has a newer version than this TV App (#13, #16)`() = runTest(dispatcher) {
         home(featuredBlackGold, "movies" to blackGold)
         routes.json("/v1/server", """{"id":"mac","name":"Mac mini","version":"0.3.0"}""")
 
         val behind = HomeViewModel(client(), appVersion = "0.2.0")
         val same = HomeViewModel(client(), appVersion = "0.3.0")
+        val ahead = HomeViewModel(client(), appVersion = "0.4.0")
         advanceUntilIdle()
 
-        assertEquals("A newer TV App is ready: update it from the computer's settings page.", behind.notice.value)
-        assertNull(same.notice.value)
+        assertEquals(TvAppUpdateState.Available("0.3.0"), behind.updateState.value)
+        assertEquals(TvAppUpdateState.UpToDate, same.updateState.value)
+        assertEquals(
+            TvAppUpdateState.ServerOutOfDate("This TV App is newer than MyTvFlix on the computer: update MyTvFlix there."),
+            ahead.updateState.value,
+        )
     }
 
     @Test
