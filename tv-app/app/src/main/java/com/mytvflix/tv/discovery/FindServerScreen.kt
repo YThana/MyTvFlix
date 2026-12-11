@@ -4,12 +4,13 @@ import android.content.ActivityNotFoundException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -100,9 +101,28 @@ fun FindServerScreen(
         modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Wordmark()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Wordmark()
+            if (switching && viewModel.canCheckUpdates) {
+                Spacer(Modifier.weight(1f))
+                UpdatesTopRight(
+                    appVersion = appVersion,
+                    updateState = updateState,
+                    checking = checkingUpdates,
+                    checkMessage = updateCheckMessage,
+                    onCheckNow = viewModel::checkForUpdates,
+                )
+            }
+        }
         if (switching) {
             Text("Settings", style = MaterialTheme.typography.displaySmall, color = OnBackground)
+            if (viewModel.canCheckUpdates) {
+                UpdateBanner(updateState, updateActions)
+            }
         }
         when (s) {
             FindServerState.Searching, is FindServerState.Connected ->
@@ -111,16 +131,6 @@ fun FindServerScreen(
             is FindServerState.ChooseServer -> ServerPicker(s, switching, viewModel::choose, viewModel::tryAgain, onTypeAddress)
             FindServerState.ServerNotFound -> CantFindServer(viewModel::tryAgain, otherAction = "Type address" to onTypeAddress)
         }
-        if (switching && viewModel.canCheckUpdates) {
-            UpdatesSection(
-                appVersion = appVersion,
-                updateState = updateState,
-                checking = checkingUpdates,
-                checkMessage = updateCheckMessage,
-                actions = updateActions,
-                onCheckNow = viewModel::checkForUpdates,
-            )
-        }
         if (switching) {
             Spacer(Modifier.weight(1f))
             TmdbNotice()
@@ -128,41 +138,37 @@ fun FindServerScreen(
     }
 }
 
+/** Version number (or latest check status) and Check for updates button at the top right of Settings. */
 @Composable
-private fun UpdatesSection(
+private fun UpdatesTopRight(
     appVersion: String?,
     updateState: TvAppUpdateState,
     checking: Boolean,
     checkMessage: String?,
-    actions: UpdateActions,
     onCheckNow: () -> Unit,
 ) {
     val activeInstall = updateState is TvAppUpdateState.NeedsPermission ||
         updateState is TvAppUpdateState.Downloading ||
         updateState is TvAppUpdateState.Installing
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(720.dp)) {
-        if (!activeInstall) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SecondaryButton(
-                    text = if (checking) "Checking…" else "Check for updates",
-                    onClick = onCheckNow,
-                    enabled = !checking,
-                )
-                val statusText = when {
-                    checking -> "Checking your Server for a newer TV App…"
-                    checkMessage != null -> checkMessage
-                    appVersion != null -> "TV App $appVersion"
-                    else -> null
-                }
-                statusText?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted)
-                }
-            }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val statusText = when {
+            checkMessage != null -> checkMessage
+            appVersion != null -> "v$appVersion"
+            else -> null
         }
-        UpdateBanner(updateState, actions)
+        statusText?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        if (!activeInstall) {
+            SecondaryButton(
+                text = if (checking) "Checking…" else "Check for updates",
+                onClick = onCheckNow,
+                enabled = !checking,
+            )
+        }
     }
 }
 
@@ -180,7 +186,7 @@ private fun TmdbNotice() {
 }
 
 @Composable
-private fun ColumnScope.ServerPicker(
+private fun ServerPicker(
     state: FindServerState.ChooseServer,
     switching: Boolean,
     onChoose: (DiscoveredServer) -> Unit,
@@ -201,7 +207,7 @@ private fun ColumnScope.ServerPicker(
     LazyColumn(
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.width(720.dp).weight(1f, fill = false),
+        modifier = Modifier.width(720.dp).heightIn(max = 220.dp),
     ) {
         itemsIndexed(state.servers, key = { _, s -> s.id ?: s.address }) { index, server ->
             val current = server.id != null && server.id == state.currentId
