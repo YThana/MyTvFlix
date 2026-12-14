@@ -27,7 +27,7 @@ No pendrive, no copying, no account.
 <img src="website/assets/screens/tv-series.jpg" alt="A Series page on the TV: Season 1 and its Episodes with thumbnails and descriptions" width="49%"> <img src="website/assets/screens/tv-playing.jpg" alt="Playing a film on the TV, with the controls, the timeline and a subtitle line" width="49%">
 
 - 🎬 **Looks like a streaming app.** Posters, descriptions, **Continue Watching** and Series by Season, for the movies and series already on your computer.
-- ▶️ **Picks up where you stopped**, on any TV in the house. The next episode starts by itself, and **Skip intro** jumps past the opening titles.
+- ▶️ **Picks up where you stopped**, on any TV in the house. **Skip intro** jumps past opening titles, and **Next episode** starts when closing credits begin — with **Skip to scene** so you never miss a post-credits scene.
 - 💬 **Subtitles your way.** Built into the video or a `.srt` file. Fix their timing, and choose their size and colour.
 - 🎙️ **Voice search.** Say a title instead of typing it.
 - 🔒 **Stays at home.** Your videos never leave your computer and are never converted. There are no accounts and no tracking.
@@ -69,7 +69,7 @@ For posters and descriptions, add a free **TMDB key** on the same page. The [gui
 
 ### 3. Put the TV App on your TV
 
-The TV App isn't on the Play Store: you send it from your computer to the TV over the Wi-Fi.
+The TV App isn't on the Play Store: you send it once from your computer to the TV over the Wi-Fi. After that, it updates itself right on the TV.
 
 1. On the TV, turn on **Developer options** (Settings → System → About, then select **Android TV OS build** 7 times) and then **Wireless debugging**.
 2. On the computer's settings page, under **Install the TV App**, pair with the TV and select **Install**.
@@ -100,7 +100,7 @@ You can give an AI assistant (Claude, ChatGPT, Copilot…) this page's link and 
 
 - **Keep the computer on while you watch.** MyTvFlix stops it sleeping during playback, but a closed laptop lid still sends it to sleep (the [guide](https://ythana.github.io/MyTvFlix/help.html#sleep) shows how to change that).
 - **Use it at home only.** Anyone on your Wi-Fi can watch, unless you turn on **Only approved TVs** on the settings page. Don't use it on shared Wi-Fi such as a dormitory, office or café, and never open it to the internet. See [Security](https://ythana.github.io/MyTvFlix/help.html#security).
-- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (with the Windows installer, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen.
+- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (with the Windows installer, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen (or **Settings → Check for updates**).
 
 ## For developers
 

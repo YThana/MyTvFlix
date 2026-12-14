@@ -34,7 +34,8 @@
     <li><a href="#series">Movies and Series</a></li>
     <li><a href="#player">Playing</a></li>
     <li><a href="#subtitles">Subtitles and audio</a></li>
-    <li><a href="#intro">Skip intro and Next episode</a></li>
+    <li><a href="#intro">Skip intro, Credits &amp; Post-credits</a></li>
+    <li><a href="#settings">Settings and updates</a></li>
     <li><a href="#approved">Only approved TVs</a></li>
   </ol></nav>
 
@@ -48,7 +49,7 @@
   <h2 id="home">Home</h2>
   <div class="tv-frame"><img src="assets/screens/tv-home.jpg" alt="The TV App's Home screen: Pioneer One featured with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters" width="1920" height="1080" loading="lazy"></div>
   <p>Home shows a featured Title (<em>New in your Library</em>), then rows for <strong>Continue Watching</strong>, <strong>Recently added</strong>, <strong>Movies</strong> and <strong>Series</strong>. At the top: <strong>Search</strong>, <strong>All Movies</strong>, <strong>All Series</strong> and <strong>Settings</strong>.</p>
-  <p><strong>All Movies</strong> and <strong>All Series</strong> list everything, and can show one genre at a time.</p>
+  <p><strong>All Movies</strong> and <strong>All Series</strong> list everything, and can show one genre at a time. <strong>Settings</strong> lets you switch Servers and check for TV App updates (top right).</p>
 
   <h2 id="search">Search and voice search</h2>
   <div class="tv-frame"><img src="assets/screens/tv-search.jpg" alt="Search on the TV: an on-screen keyboard and microphone button, with 4 results for the letter s shown as posters" width="1920" height="1080" loading="lazy"></div>
@@ -75,19 +76,25 @@
   <h2 id="subtitles">Subtitles and audio</h2>
   <div class="tv-frame"><img src="assets/screens/tv-subtitles.jpg" alt="The Subtitles panel during playback: Off or English (.srt), Timing with Earlier, Later and Reset, and Style with Size, Colour and Background" width="1920" height="1080" loading="lazy"></div>
   <ul>
-    <li><strong>Subtitles</strong> lists the subtitles inside the file and the <code>.srt</code> files next to it. Your choice of language is remembered for the next film.</li>
+    <li><strong>Subtitles</strong> lists the subtitles inside the file and the <code>.srt</code> files next to it (overlapping lines stack cleanly on separate rows). Your choice of language is remembered for the next film.</li>
     <li><strong>Timing:</strong> if the subtitles come before (or after) the words, choose <strong>Earlier</strong> or <strong>Later</strong> until they match. The fix is remembered for that file.</li>
     <li><strong>Style:</strong> choose the <strong>Size</strong> (Small to Extra large), the <strong>Colour</strong> (White or Yellow) and the <strong>Background</strong> (a dark Box, or a Shadow round the letters). The TV remembers it.</li>
     <li><strong>Audio</strong> picks another audio track, such as another language.</li>
   </ul>
 
-  <h2 id="intro">Skip intro and Next episode</h2>
+  <h2 id="intro">Skip intro, Credits and Post-credits scenes</h2>
   <div class="tv-frame"><img src="assets/screens/tv-skip-intro.jpg" alt="An Episode playing on the TV with the Skip intro button in the bottom corner" width="1920" height="1080" loading="lazy"></div>
   <ul>
     <li>During an Episode's opening titles, <strong>Skip intro</strong> shows in the corner: press <kbd>OK</kbd> to jump past them.</li>
-    <li>The Server finds each Episode's Intro and Credits by itself: from a chapter named like them in the file, or by comparing the sound of the Season's Episodes (so it needs at least two Episodes of a Season). While it works through new Episodes, the Series page shows <em>"Finding intros and credits… 12 of 24 Episodes"</em>.</li>
+    <li>The Server finds each Episode's Intro, Credits and Post-credits scenes by itself: from a chapter named like them in the file, or by comparing the sound of the Season's Episodes (so it needs at least two Episodes of a Season). While it works through new Episodes, the Series page shows <em>"Finding intros and credits… 12 of 24 Episodes"</em>.</li>
     <li>When an Episode's Credits start, <strong>Next episode in 10 seconds</strong> shows in the corner with <strong>Next episode</strong> (press <kbd>OK</kbd> to play it at once) and <strong>Watch credits</strong> (or press <kbd>Back</kbd> to keep watching). Reaching the Credits also marks the Episode <strong>Watched</strong>.</li>
-    <li>If there is a scene after the Credits, the player does not count down: it says <em>"There's a scene after the credits"</em> and offers <strong>Skip to scene</strong> next to <strong>Next episode</strong> and <strong>Watch credits</strong>. Once the scene ends (or when no Credits were found), the next Episode starts after a 10-second countdown with <strong>Play now</strong> and <strong>Cancel</strong>.</li>
+    <li>If there is a <strong>Post-credits scene</strong>, the player does not auto-play past it: it says <em>"There's a scene after the credits"</em> and offers <strong>Skip to scene</strong> next to <strong>Next episode</strong> and <strong>Watch credits</strong>. Once the scene ends (or when no Credits were found), the next Episode starts after a 10-second countdown with <strong>Play now</strong> and <strong>Cancel</strong>.</li>
+  </ul>
+
+  <h2 id="settings">Settings and updates</h2>
+  <ul>
+    <li><strong>Switch Server:</strong> choose another Server on your home Wi-Fi, or type an address manually.</li>
+    <li><strong>Check for updates</strong> (top right, next to the TV App version): checks whether your Server has a newer TV App ready to install. When a newer TV App is ready, a banner also appears at the top of <strong>Home</strong> — select <strong>Update</strong> to install it right on the TV without Wireless debugging (see <a href="tv-app.html#update">Updating the TV App</a>).</li>
   </ul>
 
   <h2 id="approved">Only approved TVs</h2>
