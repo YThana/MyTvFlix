@@ -4,6 +4,8 @@ Watch the Movies and Series on your computer on your Google TV, over the home Wi
 
 ![The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
 
+[▶ **Watch the product film**](https://ythana.github.io/MyTvFlix/#film) (1:21, narrated, with captions)
+
 ## What it does
 
 - **Looks like a streaming app:** posters, descriptions, **Continue Watching** and Series by Season for the videos already on your computer (with your own free TMDB key).

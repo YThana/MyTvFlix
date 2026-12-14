@@ -247,6 +247,20 @@ if (tilt && finePointer && !reduceMotion) {
   });
 }
 
+// Promo film play overlay: starts with sound, hides once playing, returns when ended.
+const promoVideo = document.getElementById("promo-video");
+const promoPlay = document.querySelector(".promo-play");
+if (promoVideo && promoPlay) {
+  const sync = () => promoPlay.classList.toggle("hidden", !promoVideo.paused);
+  promoPlay.addEventListener("click", () => {
+    promoVideo.muted = false;
+    promoVideo.play().catch(() => {});
+  });
+  promoVideo.addEventListener("play", sync);
+  promoVideo.addEventListener("pause", sync);
+  promoVideo.addEventListener("ended", sync);
+}
+
 // Screenshots: select one to see it full size.
 const lightbox = document.createElement("dialog");
 lightbox.className = "lightbox";

@@ -18,6 +18,10 @@ No pendrive, no copying, no account.
 
 <br>
 
+<a href="https://ythana.github.io/MyTvFlix/#film"><img src="docs/assets/product-film.jpg" alt="Watch the MyTvFlix product film: 1 minute 21 seconds, narrated, with captions" width="100%"></a>
+
+<br>
+
 <img src="docs/assets/how-it-works.svg" alt="How it works: your computer with your Movies and Series folders, your home Wi-Fi, and your Google TV showing them like a streaming app" width="100%">
 
 ## What it does
@@ -104,7 +108,7 @@ You can give an AI assistant (Claude, ChatGPT, Copilot…) this page's link and 
 
 ## For developers
 
-MyTvFlix is a small Node.js server and a Kotlin TV App. See [docs/development.md](docs/development.md) to run it from the source, [CONTRIBUTING.md](CONTRIBUTING.md) to send a change, and the [`mytvflix` command reference](https://ythana.github.io/MyTvFlix/commands.html).
+MyTvFlix is a small Node.js server and a Kotlin TV App. See [docs/development.md](docs/development.md) to run it from the source, [CONTRIBUTING.md](CONTRIBUTING.md) to send a change, and the [`mytvflix` command reference](https://ythana.github.io/MyTvFlix/commands.html). The product film is made with Remotion in [`video/`](video/README.md).
 
 ## License
 

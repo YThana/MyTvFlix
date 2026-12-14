@@ -1,0 +1,28 @@
+{
+  "name": "mytvflix-video",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "audio": "tsx scripts/generate-audio.ts",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts MyTvFlixPromo ../website/assets/mytvflix-promo.mp4 --codec=h264 --crf=22 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=192k --x264-preset=medium --overwrite",
+    "poster": "remotion still src/index.ts MyTvFlixPromo ../website/assets/mytvflix-promo-poster.jpg --frame=640 --image-format=jpeg --jpeg-quality=88 --overwrite",
+    "product:audio": "uv run --python 3.12 --with kokoro-onnx==0.4.9 --with soundfile --with scipy --with numpy --with faster-whisper python scripts/product_audio.py",
+    "product:render": "remotion render src/index.ts MyTvFlixProduct ../website/assets/mytvflix-product.mp4 --codec=h264 --crf=21 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=192k --x264-preset=medium --overwrite",
+    "product:poster": "remotion still src/index.ts MyTvFlixProduct ../website/assets/mytvflix-product-poster.jpg --frame=4740 --image-format=jpeg --jpeg-quality=88 --overwrite"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "@remotion/media-utils": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
