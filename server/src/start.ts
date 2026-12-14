@@ -89,7 +89,12 @@ export async function start(args: string[]): Promise<void> {
   // The TMDB key is never printed.
   const tmdbKey = (values["tmdb-key"] || process.env.MYTVFLIX_TMDB_KEY || "").trim() || undefined;
 
-  let stop = () => {};
+  // A quit request (POST /api/quit) can arrive as soon as the settings port listens, while
+  // mDNS probing is still finishing inside startServer(); remember it and stop right away.
+  let quitRequested = false;
+  let stop = () => {
+    quitRequested = true;
+  };
   // A newer version found before the tray icon is up is shown when it comes up.
   let foundUpdate: string | undefined;
   let showUpdateInTray = (_version: string) => {};
@@ -172,6 +177,10 @@ export async function start(args: string[]): Promise<void> {
     forceExit.unref();
     void Promise.allSettled([tray?.close(), server.close()]).finally(() => process.exit(0));
   };
+  if (quitRequested) {
+    stop();
+    return;
+  }
   if (process.platform === "win32") {
     const showTray = (update?: string) =>
       startTray({
