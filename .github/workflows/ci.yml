@@ -126,7 +126,11 @@ jobs:
               mytvflix status
               if ($LASTEXITCODE -ne 0) { throw "mytvflix status failed" }
               mytvflix stop
-              if ($LASTEXITCODE -ne 0) { throw "mytvflix stop failed" }
+              if ($LASTEXITCODE -ne 0) {
+                Get-Content (Join-Path $data "server.log") -ErrorAction SilentlyContinue
+                & { $ErrorActionPreference = "Continue"; mytvflix status }
+                throw "mytvflix stop failed"
+              }
             } finally {
               if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
               Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

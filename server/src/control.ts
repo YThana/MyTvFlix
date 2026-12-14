@@ -14,7 +14,7 @@ export type ServerState =
   /** Something answers, but it is not a MyTvFlix Server this command can talk to. */
   | { state: "other"; detail: string };
 
-const ANSWER_WITHIN_MS = 3_000;
+const ANSWER_WITHIN_MS = 5_000;
 
 export function settingsUrl(settingsPort: number): string {
   return `http://localhost:${settingsPort}`;
@@ -92,8 +92,9 @@ async function waitFor(done: () => Promise<boolean>, waitMs: number): Promise<bo
 }
 
 function isRefused(error: unknown): boolean {
-  const cause = (error as { cause?: { code?: string } }).cause;
-  return cause?.code === "ECONNREFUSED";
+  const cause = (error as { cause?: { code?: string; errors?: { code?: string }[] } }).cause;
+  if (cause?.code === "ECONNREFUSED") return true;
+  return Array.isArray(cause?.errors) && cause.errors.some((e) => e?.code === "ECONNREFUSED");
 }
 
 function messageOf(error: unknown): string {

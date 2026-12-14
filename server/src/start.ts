@@ -162,8 +162,14 @@ export async function start(args: string[]): Promise<void> {
   console.log(`Video list: http://${addresses[0] ?? "127.0.0.1"}:${server.port}/v1/versions`);
 
   let tray: Tray | undefined;
+  let stopping = false;
   stop = () => {
+    if (stopping) return;
+    stopping = true;
     console.log("Stopping the MyTvFlix Server.");
+    // Exit promptly even if mDNS goodbye or the Windows tray helper takes too long to close.
+    const forceExit = setTimeout(() => process.exit(0), 5_000);
+    forceExit.unref();
     void Promise.allSettled([tray?.close(), server.close()]).finally(() => process.exit(0));
   };
   if (process.platform === "win32") {
