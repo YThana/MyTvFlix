@@ -50,6 +50,7 @@ await injectSeaBlob(exe, blob);
 const program = await readFile(exe);
 setWindowsGuiSubsystem(program);
 await writeFile(exe, program);
+await copyFile(join(serverDir, "packaging", "windows", "mytvflix.ico"), join(app, "mytvflix.ico"));
 
 console.log("3/5 Adding ffmpeg.exe");
 const ffmpegStatic = join(serverDir, "node_modules", "ffmpeg-static");

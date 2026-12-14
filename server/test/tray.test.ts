@@ -3,8 +3,9 @@
 // was picked by writing a line ("open" or "quit"). The Mac running the tests has no
 // PowerShell, so these check the script the Server generates and, with a stand-in for
 // PowerShell, how the Server reacts to the lines.
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { startTray, trayCommand, trayScript } from "../src/tray.js";
+import { startTray, trayCommand, trayIconPath, trayScript } from "../src/tray.js";
 
 const options = {
   settingsUrl: "http://localhost:8800",
@@ -29,6 +30,18 @@ describe("The tray icon script", () => {
     expect(trayScript(options)).toContain(
       "ExtractAssociatedIcon('C:\\Users\\O''Brien\\AppData\\Local\\Programs\\MyTvFlix\\தமிழ்\\MyTvFlix.exe')",
     );
+  });
+
+  it("loads a .ico file directly so npm runs show MyTvFlix's icon rather than node.exe's (#14)", () => {
+    const script = trayScript({
+      ...options,
+      iconPath: "C:\\Users\\O'Brien\\AppData\\Roaming\\npm\\node_modules\\mytvflix\\dist\\mytvflix.ico",
+    });
+
+    expect(script).toContain(
+      "New-Object System.Drawing.Icon('C:\\Users\\O''Brien\\AppData\\Roaming\\npm\\node_modules\\mytvflix\\dist\\mytvflix.ico')",
+    );
+    expect(script).not.toContain("ExtractAssociatedIcon");
   });
 
   it("offers Update to a newer version, and says once that it is out (#13)", () => {
@@ -105,4 +118,28 @@ describe("The Server and its tray icon", () => {
 
     await expect(exited).resolves.toBeUndefined();
   }, 15_000);
+});
+
+describe("Finding MyTvFlix's tray icon (#14)", () => {
+  it("picks mytvflix.ico next to dist/mytvflix.js when installed with npm", () => {
+    const scriptPath = join("/npm", "node_modules", "mytvflix", "dist", "mytvflix.js");
+    const ico = join("/npm", "node_modules", "mytvflix", "dist", "mytvflix.ico");
+
+    expect(trayIconPath({ packaged: false, execPath: "/nodejs/node.exe", scriptPath, exists: (p) => p === ico })).toBe(ico);
+  });
+
+  it("picks packaging/windows/mytvflix.ico when run from the repository", () => {
+    const scriptPath = join("/repo", "server", "src", "main.ts");
+    const ico = join("/repo", "server", "packaging", "windows", "mytvflix.ico");
+
+    expect(trayIconPath({ packaged: false, execPath: "/nodejs/node.exe", scriptPath, exists: (p) => p === ico })).toBe(ico);
+  });
+
+  it("picks mytvflix.ico next to MyTvFlix.exe when packaged, falling back to the exe", () => {
+    const exe = join("/Programs", "MyTvFlix", "MyTvFlix.exe");
+    const ico = join("/Programs", "MyTvFlix", "mytvflix.ico");
+
+    expect(trayIconPath({ packaged: true, execPath: exe, exists: (p) => p === ico })).toBe(ico);
+    expect(trayIconPath({ packaged: true, execPath: exe, exists: () => false })).toBe(exe);
+  });
 });

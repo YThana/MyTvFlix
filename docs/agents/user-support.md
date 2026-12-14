@@ -24,10 +24,10 @@ The same help, written for people and with pictures, is at **https://ythana.gith
 | | |
 | --- | --- |
 | What it is | The **Server** runs on the computer with the videos. The **TV App** runs on a Google TV or Android TV. They talk over the home Wi-Fi. |
-| Computer | macOS, Windows 10/11 (64-bit) or Linux. On Mac and Linux it needs **Node.js 22.13 or newer**. The Windows installer includes everything. |
+| Computer | macOS, Windows 10/11 (64-bit) or Linux. Installing with npm needs **Node.js 22.13 or newer**. The Windows installer includes everything. |
 | Install, Mac and Linux | `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix`. Just trying: `npx --allow-scripts=ffmpeg-static mytvflix`. |
-| Install, Windows | `MyTvFlix-Setup-<version>.exe` from the [latest release](https://github.com/YThana/MyTvFlix/releases/latest). No admin rights needed. It runs as a tray icon by the clock (click: settings; right-click: Open settings, Quit). The installer does **not** add the `mytvflix` command: use the tray icon and the settings page. |
-| Settings page | **http://localhost:8800**, on the computer itself only. On Mac and Linux, `mytvflix open` opens it. |
+| Install, Windows | **Installer** (no Node.js, no admin rights): `MyTvFlix-Setup-<version>.exe` from the [latest release](https://github.com/YThana/MyTvFlix/releases/latest). Runs as a tray icon by the clock (click: settings; right-click: Open settings, Quit). The installer does **not** add the `mytvflix` command. **Or with npm** (Node.js 22.13+): `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix` in PowerShell — gives the same tray icon plus every `mytvflix` command (`status`, `stop`, `open`, `autostart`, `doctor`, `tv`, `update`). Use one or the other, not both. |
+| Settings page | **http://localhost:8800**, on the computer itself only. With npm, `mytvflix open` opens it. |
 | TV App port | **8801**, reachable from the home network only. The TV App finds the Server by itself over mDNS (`_mytvflix._tcp`). |
 | Data folder | Mac: `~/Library/Application Support/MyTvFlix` · Windows: `%APPDATA%\MyTvFlix` · Linux: `~/.local/share/mytvflix`. It holds the settings, `library.db`, the pictures, and `server.log` when the Server runs in the background. Uninstalling on Windows keeps it. |
 | TV App | Package `com.mytvflix.tv`. Installed from the computer over Wi-Fi with Android's `adb` tool (not from the Play Store). The release APK is signed with the project's key. |
@@ -45,11 +45,16 @@ The same help, written for people and with pictures, is at **https://ythana.gith
 4. **Mac:** if asked whether Terminal may find devices on the local network, select **Allow**.
 
 **Windows**
-1. Download and run `MyTvFlix-Setup-<version>.exe`.
-2. SmartScreen ("Windows protected your PC"): **More info → Run anyway**.
-3. Leave **Start MyTvFlix when I sign in to Windows** ticked, and at the end leave **Start MyTvFlix now and open its settings page** ticked.
-4. Windows Firewall asks: tick **Private networks**, select **Allow**.
-5. The Wi-Fi must be **Private**: Settings → Network & internet → Wi-Fi → the network → Network profile type → **Private network**.
+- *Installer (recommended if they don't have Node.js):*
+  1. Download and run `MyTvFlix-Setup-<version>.exe`.
+  2. SmartScreen ("Windows protected your PC"): **More info → Run anyway**.
+  3. Leave **Start MyTvFlix when I sign in to Windows** ticked, and at the end leave **Start MyTvFlix now and open its settings page** ticked.
+  4. Windows Firewall asks: tick **Private networks**, select **Allow**.
+  5. The Wi-Fi must be **Private**: Settings → Network & internet → Wi-Fi → the network → Network profile type → **Private network**.
+- *Or with npm (if they already have Node.js 22.13+):*
+  1. In PowerShell: `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix`.
+  2. Allow **Private networks** when Windows Firewall asks, and set the Wi-Fi to **Private** as above.
+  3. For start at sign-in (with no console window): `mytvflix autostart on`.
 
 Guide pages: [Mac](https://ythana.github.io/MyTvFlix/mac.html) · [Windows](https://ythana.github.io/MyTvFlix/windows.html)
 
@@ -104,6 +109,7 @@ Start with the Doctor: `mytvflix doctor` (add `--json` for machine-readable outp
 | Found on the Wi-Fi: *The Server's announcement didn't arrive…* | Mac: the Local Network fix above. Windows: allow MyTvFlix through the firewall on Private networks, and set the Wi-Fi to Private. Linux: allow mDNS (`sudo ufw allow 5353/udp`) and the TV App port. |
 | Firewall (Windows): *blocks MyTvFlix* / *has no rule…* | Windows Security → Firewall & network protection → Allow an app through firewall → Change settings → tick **MyTvFlix** (or Node.js) under **Private**. |
 | Network profile (Windows): *… is set to Public, which blocks the TV.* | Settings → Network & internet → Wi-Fi → the network → Network profile type → **Private**. |
+| Install (Windows): *Both the Windows installer and the npm package are installed…* | Keep one: uninstall **MyTvFlix Server** in Settings → Apps → Installed apps then `mytvflix autostart on` (to keep npm), or `npm uninstall -g mytvflix` (to keep the installer). |
 | Media Folders: *There are no Media Folders…* | Add one on the settings page. |
 | Media Folders: *Can't read …* | Plug the drive in, or remove that Media Folder. On a Mac, a folder on an external drive or in Documents/Desktop may also need permission for Terminal (System Settings → Privacy & Security → Files and Folders or Full Disk Access). |
 | TMDB key: *No TMDB key…* | Optional: a free key from themoviedb.org, pasted on the settings page. |
@@ -151,8 +157,8 @@ Start with the Doctor: `mytvflix doctor` (add `--json` for machine-readable outp
 
 The settings page shows a banner when a newer MyTvFlix is out; `mytvflix status` and the Doctor (**Updates**) say so too. The Server asks GitHub for the latest version once a day; the **Updates** switch on the settings page turns that off. `mytvflix update --check` checks right now.
 
-- **Mac and Linux:** `mytvflix update`. It installs the new version with npm and restarts the Server with the same settings; start at login keeps working. If npm says EACCES (permission denied), run the `sudo npm install -g …` line it prints, then `mytvflix stop` and `mytvflix open`. If the command says *Unknown command: update*, the installed MyTvFlix is older than it: run `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix stop` and `mytvflix open`, once.
-- **Windows:** **Update now** on the settings page, or **Update to MyTvFlix <version>** on the icon by the clock. It downloads the new installer, checks it against the release's checksums and runs it; the Server stops for a minute and starts again with the same settings. An older MyTvFlix without the button: run the newer `MyTvFlix-Setup-<version>.exe` from the latest release.
+- **Installed with npm (Mac, Linux or Windows):** `mytvflix update`. It installs the new version with npm and restarts the Server with the same settings; start at login keeps working. If npm says EACCES (permission denied), run the `sudo npm install -g …` line it prints, then `mytvflix stop` and `mytvflix open`. If the command says *Unknown command: update*, the installed MyTvFlix is older than it: run `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then `mytvflix stop` and `mytvflix open`, once.
+- **Windows installer:** **Update now** on the settings page, or **Update to MyTvFlix <version>** on the icon by the clock. It downloads the new installer, checks it against the release's checksums and runs it; the Server stops for a minute and starts again with the same settings. An older MyTvFlix without the button: run the newer `MyTvFlix-Setup-<version>.exe` from the latest release.
 - **Then the TV App:** the TV App and the Server must have the same version. TVs with an older TV App are marked **Out of date** on the settings page, and the TV App's Home screen shows **TV App `<version>` is ready** with an **Update** button. Select **Update** on the TV (the first time, Android asks once to turn on **Install unknown apps** for MyTvFlix, then press Back). No Wireless debugging needed. For an older TV App without the button, select **Update** next to the TV on the settings page (with Wireless debugging on) or run `mytvflix tv install`. A TV App marked **Newer than this Server** means the Server needs updating first.
 - **Doctor messages:** *MyTvFlix <version> is out* (Updates): update as above. *<TV> has TV App <version>; this Server is <version>* (TV Apps): update the TV App, or the Server if the TV App is newer.
 

@@ -26,7 +26,8 @@
     "mytvflix": "dist/mytvflix.js"
   },
   "files": [
-    "dist/mytvflix.js"
+    "dist/mytvflix.js",
+    "dist/mytvflix.ico"
   ],
   "engines": {
     "node": ">=22.13"

@@ -140,10 +140,10 @@ describe("The installer", () => {
     expect(setup.DefaultDirName).toBe("{autopf}\\MyTvFlix");
   });
 
-  it("installs MyTvFlix.exe with the Windows ffmpeg next to it", async () => {
+  it("installs MyTvFlix.exe with its icon and the Windows ffmpeg next to it", async () => {
     const files = (await installerScript()).get("Files")!.map((f) => f.Source);
 
-    expect(files).toEqual(expect.arrayContaining(["{#AppFiles}\\MyTvFlix.exe", "{#AppFiles}\\ffmpeg.exe"]));
+    expect(files).toEqual(expect.arrayContaining(["{#AppFiles}\\MyTvFlix.exe", "{#AppFiles}\\mytvflix.ico", "{#AppFiles}\\ffmpeg.exe"]));
   });
 
   it("starts the Server in the background at Windows login, until uninstalled", async () => {
@@ -170,5 +170,12 @@ describe("The installer", () => {
     expect(script.get("Icons")).toContainEqual(
       expect.objectContaining({ Filename: "{app}\\MyTvFlix.exe", Parameters: "--background --open-settings" }),
     );
+  });
+
+  it("asks any running MyTvFlix Server (including one from npm) to quit before installing (#14)", async () => {
+    const text = await readFile(join(serverDir, "packaging", "windows", "MyTvFlix.iss"), "utf8");
+
+    expect(text).toContain("http://127.0.0.1:8800/api/quit");
+    expect(text).toContain("/F /IM MyTvFlix.exe");
   });
 });

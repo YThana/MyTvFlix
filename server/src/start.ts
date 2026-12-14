@@ -8,6 +8,7 @@ import { mkdir, rename, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { format, parseArgs } from "node:util";
 import { autostartFor, backgroundStartCommand } from "./autostart.js";
+import { serverState } from "./control.js";
 import { lanAddresses } from "./home-network.js";
 import { realDoctorSystem, runDoctor } from "./doctor.js";
 import { TvAppRelease, tvInstallFor } from "./tv-app-release.js";
@@ -15,7 +16,7 @@ import { systemLock } from "./keep-awake.js";
 import { keepConsoleIn, LogBuffer } from "./log-buffer.js";
 import { defaultDataFolder, loadServerId } from "./server-id.js";
 import { DEFAULT_SETTINGS_PORT, SERVER_VERSION, startServer, type RunningServer } from "./server.js";
-import { openInBrowser, startTray, type Tray } from "./tray.js";
+import { openInBrowser, startTray, trayIconPath, type Tray } from "./tray.js";
 import { githubLatestRelease, updateHow, windowsInstallerUpdate } from "./updates.js";
 
 export const DEFAULT_PORT = 8801;
@@ -120,7 +121,7 @@ export async function start(args: string[]): Promise<void> {
     id,
     announce: true,
     tmdbKey,
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "EADDRINUSE" && values.background) {
       // Most likely the Server is already running (started at login, then again from the Start menu).
@@ -128,7 +129,16 @@ export async function start(args: string[]): Promise<void> {
       if (values["open-settings"]) openInBrowser(`http://localhost:${settingsPort}`);
       process.exit(0);
     }
-    if (code === "EADDRINUSE") fail(`A port is already in use (${(error as Error).message}). Choose others with --port and --settings-port.`);
+    if (code === "EADDRINUSE") {
+      const existing = await serverState(settingsPort);
+      if (existing.state === "running") {
+        fail(
+          `A MyTvFlix Server is already running (process ${existing.status.server.pid}). ` +
+            "Stop it first with `mytvflix stop`, or run `mytvflix open` to open its settings page.",
+        );
+      }
+      fail(`A port is already in use (${(error as Error).message}). Choose others with --port and --settings-port.`);
+    }
     throw error;
   });
 
@@ -161,7 +171,7 @@ export async function start(args: string[]): Promise<void> {
       startTray({
         settingsUrl,
         serverPid: process.pid,
-        iconPath: process.execPath,
+        iconPath: trayIconPath(),
         update: server.installUpdate ? update : undefined,
         onOpenSettings: () => openInBrowser(settingsUrl),
         onUpdate: () => {

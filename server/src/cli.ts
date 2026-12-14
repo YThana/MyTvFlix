@@ -323,7 +323,7 @@ async function update(args: string[]): Promise<void> {
   console.log(
     version === latest.version
       ? `MyTvFlix Server ${version} is running.`
-      : `The Server is running again, but as ${version}: the mytvflix command found first on the PATH may be another copy (which mytvflix).`,
+      : `The Server is running again, but as ${version}: the mytvflix command found first on the PATH may be another copy (${process.platform === "win32" ? "where.exe mytvflix" : "which mytvflix"}).`,
   );
   const autostart = await autostartFor().status();
   if (autostart.state === "broken") console.log(describeAutostart(autostart));
