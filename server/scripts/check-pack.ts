@@ -14,8 +14,8 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
 
-/** The only files the package may hold; the first three it must. */
-const REQUIRED = ["dist/mytvflix.js", "package.json", "README.md"];
+/** The only files the package may hold; the first four it must. */
+const REQUIRED = ["dist/mytvflix.js", "dist/mytvflix.ico", "package.json", "README.md"];
 const ALLOWED = new Set([...REQUIRED, "LICENSE"]);
 
 export interface PackageMetadata {

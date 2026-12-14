@@ -36,6 +36,8 @@
   <h2 class="compact">What you need</h2>
   <ul class="needs"><li><span>A Windows 10 or 11 computer (64-bit) with your videos</span></li><li><span>Your Google TV, on the <strong>same Wi-Fi</strong></span></li><li><span>No Node.js and no administrator rights</span></li></ul>
 
+  <div class="note plain"><p><strong>Already have Node.js?</strong> You can install with <a href="#npm">npm instead</a> to get the <code>mytvflix</code> command in PowerShell too.</p></div>
+
   <div class="note"><p><strong>The Windows installer is new.</strong> If anything goes differently from these steps, please <a href="https://github.com/YThana/MyTvFlix/issues">open an issue</a> and say what you saw.</p></div>
 
   <ol class="steps">
@@ -120,18 +122,32 @@
 
     <li>
       <h3>Install the TV App</h3>
-      <p>The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi. On Windows, use the settings page's <strong>Install the TV App</strong> section.</p>
+      <p>The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi. Use the settings page's <strong>Install the TV App</strong> section (or <code>mytvflix tv install</code> if you installed with npm).</p>
       <p><a class="button" href="tv-app.html">Install the TV App →</a></p>
     </li>
   </ol>
 
+  <h2 id="npm">Or with npm</h2>
+  <p>If you already have <strong>Node.js 22.13 or newer</strong> (check with <code>node --version</code> in PowerShell), you can install MyTvFlix with npm instead of the installer. You get the same tray icon and settings page, plus every <a href="commands.html"><code>mytvflix</code> command</a> in PowerShell (<code>status</code>, <code>stop</code>, <code>open</code>, <code>autostart</code>, <code>doctor</code>, <code>tv install</code> and <code>update</code>).</p>
+  <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix
+mytvflix</code></pre></div>
+  <p class="muted"><code>--allow-scripts=ffmpeg-static</code> lets npm download Windows <code>ffmpeg.exe</code>, which the Server uses to read your videos and take pictures from them. It never converts anything.</p>
+  <p>When Windows Firewall asks, allow <strong>Private networks</strong> (and set your Wi-Fi to <strong>Private</strong>, as in step 3 above). Then open <a href="http://localhost:8800">http://localhost:8800</a> (or run <code>mytvflix open</code>) to add your Media Folders and TMDB key.</p>
+  <p>To start the Server quietly at every sign-in with no console window, run:</p>
+  <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
+  <p class="muted">Use either the installer or npm, not both: they share the same data folder (<code>%APPDATA%\MyTvFlix</code>) and sign-in entry. If both are installed, <code>mytvflix doctor</code> tells you how to keep one.</p>
+
   <h2 id="update">Updating</h2>
-  <p>When a newer MyTvFlix is out, the MyTvFlix icon by the clock says so, and the settings page shows it at the top. Select <strong>Update now</strong> on the settings page, or <strong>Update to MyTvFlix &lt;version&gt;</strong> on the icon. MyTvFlix downloads the new installer, checks it and runs it: the Server stops for a minute, updates, keeps your settings and Library, and starts again.</p>
-  <p class="muted">Your MyTvFlix is older than the Update button? Download the newer <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/YThana/MyTvFlix/releases/latest">latest release</a> and run it once.</p>
+  <p>When a newer MyTvFlix is out, the settings page shows it at the top (and with the installer, the MyTvFlix icon by the clock says so too).</p>
+  <ul>
+    <li><strong>With the installer:</strong> select <strong>Update now</strong> on the settings page, or <strong>Update to MyTvFlix &lt;version&gt;</strong> on the icon. MyTvFlix downloads the new installer, checks it and runs it: the Server stops for a minute, updates, keeps your settings and Library, and starts again.</li>
+    <li><strong>With npm:</strong> run <code>mytvflix update</code> in PowerShell. It installs the new version and restarts the Server, keeping your settings, Library and start at login.</li>
+  </ul>
+  <p class="muted">Your installer copy is older than the Update button? Download the newer <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/YThana/MyTvFlix/releases/latest">latest release</a> and run it once.</p>
   <p>Then open MyTvFlix on each TV and select <strong>Update</strong> on its Home screen (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
 
   <h2>Uninstalling</h2>
-  <p>Settings → Apps → Installed apps → <strong>MyTvFlix Server</strong> → Uninstall. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
+  <p><strong>With the installer:</strong> Settings → Apps → Installed apps → <strong>MyTvFlix Server</strong> → Uninstall. <strong>With npm:</strong> run <code>mytvflix autostart off</code>, <code>mytvflix stop</code> and <code>npm uninstall -g mytvflix</code>. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
 </main>
 
 <footer><div class="inner">

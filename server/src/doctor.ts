@@ -3,10 +3,13 @@
 // but less well), or failed (the TV can't use the Server until it is fixed).
 import { execFile } from "node:child_process";
 import { createSocket } from "node:dgram";
+import { existsSync } from "node:fs";
 import { createServer } from "node:net";
+import { win32 } from "node:path";
+import { isSea } from "node:sea";
 import { Bonjour } from "bonjour-service";
 import { autostartFor, type AutostartState } from "./autostart.js";
-import { serverState, type ServerState } from "./control.js";
+import { serverState, type RunningStatus, type ServerState } from "./control.js";
 import { isHomeNetworkAddress, isLoopbackAddress, lanAddresses } from "./home-network.js";
 import type { KeepAwakeStatus } from "./keep-awake.js";
 import type { RecentTv } from "./recent-tvs.js";
@@ -19,6 +22,13 @@ export type CheckResult = {
   detail: string;
   /** What to do about it; only for a warning or a failure. */
   fix?: string;
+};
+
+export type WindowsInstalls = {
+  /** Path to the Windows installer's MyTvFlix.exe, when installed. */
+  installer?: string;
+  /** Path to the npm-installed mytvflix command (or its script), when installed. */
+  npm?: string;
 };
 
 /** What the checks look at on the computer: a fake in tests. */
@@ -36,6 +46,8 @@ export type DoctorSystem = {
   /** Runs a PowerShell command (Windows checks), resolving with its output. */
   powershell(command: string): Promise<string>;
   autostartStatus(): Promise<AutostartState>;
+  /** Windows: whether the Windows installer and/or the npm package are installed. */
+  windowsInstalls?(): Promise<WindowsInstalls>;
 };
 
 export type DoctorOptions = { settingsPort: number; port: number };
@@ -96,7 +108,8 @@ export async function runDoctor(system: DoctorSystem, { settingsPort, port }: Do
     }
   }
 
-  if (system.platform === "win32") results.push(...(await windowsChecks(system, running?.server.program)));
+  const autostart = await system.autostartStatus();
+  if (system.platform === "win32") results.push(...(await windowsChecks(system, running, autostart)));
 
   // The Library, keeping awake: what the running Server says.
   if (running) {
@@ -163,7 +176,6 @@ export async function runDoctor(system: DoctorSystem, { settingsPort, port }: Do
     }
   }
 
-  const autostart = await system.autostartStatus();
   if (autostart.state === "on") results.push(ok("Start at login", "The Server starts by itself when you log in."));
   else if (autostart.state === "off") results.push(warn("Start at login", "Off: after a restart, the Server must be started by hand.", "mytvflix autostart on"));
   else results.push(fail("Start at login", `Set, but it can't start the Server: ${autostart.missing} no longer exists.`, "mytvflix autostart on"));
@@ -207,10 +219,21 @@ function keepAwakeToolFix(platform: NodeJS.Platform): string {
   return "Set the computer not to sleep while plugged in.";
 }
 
-// ---- Windows: firewall and network profile ----
+// ---- Windows: firewall, network profile, and installer + npm coexistence ----
 
-async function windowsChecks(system: DoctorSystem, program: string | undefined): Promise<CheckResult[]> {
+const WINDOWS_UNINSTALL_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{791ADED7-329C-4E1F-A60A-CBE7AEA85F9F}_is1";
+
+function isInstallerExe(program: string | undefined): boolean {
+  return program !== undefined && win32.basename(program).toLowerCase() === "mytvflix.exe";
+}
+
+async function windowsChecks(
+  system: DoctorSystem,
+  running: RunningStatus | undefined,
+  autostart: AutostartState,
+): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
+  const program = running?.server.program;
   if (program) {
     const rules = jsonList<{ action: string; profile: string }>(
       await system.powershell(
@@ -243,7 +266,75 @@ async function windowsChecks(system: DoctorSystem, program: string | undefined):
   } else if (networks.length > 0) {
     results.push(ok("Network profile", `${networks.map((n) => `"${n.name}"`).join(", ")}: Private.`));
   }
+
+  const installs = (await system.windowsInstalls?.()) ?? {};
+  const hasInstaller = installs.installer ?? (isInstallerExe(program) ? program : undefined);
+  if (hasInstaller && installs.npm) {
+    const runningCopy = running ? (isInstallerExe(program) ? "the installer's MyTvFlix.exe" : "the npm copy") : undefined;
+    const autostartCopy =
+      autostart.state === "on"
+        ? isInstallerExe(autostart.command[0])
+          ? "the installer's MyTvFlix.exe"
+          : "the npm copy"
+        : undefined;
+    const active =
+      runningCopy && autostartCopy && runningCopy !== autostartCopy
+        ? ` (${runningCopy} is running now, while start at login runs ${autostartCopy})`
+        : runningCopy
+          ? ` (${runningCopy} is running now)`
+          : "";
+    results.push(warn(
+      "Install",
+      `Both the Windows installer and the npm package are installed${active}. Keep only one so updates and start at login stay in sync.`,
+      "To keep npm: uninstall MyTvFlix Server in Settings → Apps → Installed apps, then run mytvflix autostart on. " +
+        "To keep the installer: run npm uninstall -g mytvflix.",
+    ));
+  }
   return results;
+}
+
+/** Finds whether the Windows installer and/or the npm package are present on this Windows computer. */
+export function detectWindowsInstalls({
+  env = process.env,
+  packaged = isSea(),
+  execPath = process.execPath,
+  scriptPath = process.argv[1],
+  exists = existsSync,
+  uninstallLocation,
+}: {
+  env?: NodeJS.ProcessEnv;
+  packaged?: boolean;
+  execPath?: string;
+  scriptPath?: string;
+  exists?: (path: string) => boolean;
+  uninstallLocation?: string;
+} = {}): WindowsInstalls {
+  const installerCandidates = [
+    packaged ? execPath : undefined,
+    uninstallLocation ? win32.join(uninstallLocation, "MyTvFlix.exe") : undefined,
+    env.LOCALAPPDATA ? win32.join(env.LOCALAPPDATA, "Programs", "MyTvFlix", "MyTvFlix.exe") : undefined,
+  ].filter((p): p is string => Boolean(p));
+  const installer = installerCandidates.find((p) => (packaged && p === execPath) || exists(p));
+
+  const pathDirs = (env.PATH ?? env.Path ?? "").split(";").map((d) => d.trim()).filter(Boolean);
+  const npmCandidates = [
+    !packaged && scriptPath && /mytvflix\.js$/i.test(scriptPath) ? scriptPath : undefined,
+    env.APPDATA ? win32.join(env.APPDATA, "npm", "mytvflix.cmd") : undefined,
+    ...pathDirs.map((dir) => win32.join(dir, "mytvflix.cmd")),
+  ].filter((p): p is string => Boolean(p));
+  const npm = npmCandidates.find((p) => (!packaged && p === scriptPath) || exists(p));
+
+  return { installer, npm };
+}
+
+function queryUninstallLocation(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile("reg.exe", ["query", WINDOWS_UNINSTALL_KEY, "/v", "InstallLocation"], { windowsHide: true, timeout: 5_000 }, (error, stdout) => {
+      if (error) return resolve(undefined);
+      const match = /^\s*InstallLocation\s+REG_(?:EXPAND_)?SZ\s+(.*)$/m.exec(String(stdout));
+      resolve(match?.[1]?.trim() || undefined);
+    });
+  });
 }
 
 const firewallFix =
@@ -312,6 +403,8 @@ export function realDoctorSystem(settingsPort: number): DoctorSystem {
         );
       }),
     autostartStatus: () => autostartFor().status(),
+    windowsInstalls: async () =>
+      detectWindowsInstalls({ uninstallLocation: process.platform === "win32" ? await queryUninstallLocation() : undefined }),
   };
 }
 

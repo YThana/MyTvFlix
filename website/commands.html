@@ -25,8 +25,8 @@
 <main>
   <p class="eyebrow">Reference</p>
   <h1>The <code>mytvflix</code> command</h1>
-  <p class="lead">On a Mac or Linux, the <code>mytvflix</code> command runs and looks after the Server. Install it with <code>npm install -g --allow-scripts=ffmpeg-static mytvflix</code> (see the <a href="mac.html">Mac steps</a>).</p>
-  <div class="note plain"><p><strong>On Windows</strong> the installer doesn't add this command: the tray icon and the settings page do the same things (start, settings, start at login, Doctor, Install the TV App).</p></div>
+  <p class="lead">On a Mac, Linux, or Windows (installed with npm), the <code>mytvflix</code> command runs and looks after the Server. Install it with <code>npm install -g --allow-scripts=ffmpeg-static mytvflix</code> (see the <a href="mac.html">Mac</a> or <a href="windows.html#npm">Windows</a> steps).</p>
+  <div class="note plain"><p><strong>On Windows:</strong> installing with <a href="windows.html#npm">npm</a> adds the <code>mytvflix</code> command to PowerShell too. The Windows installer (<code>MyTvFlix-Setup-*.exe</code>) doesn't add it: with the installer, the tray icon and the settings page do the same things (start, settings, start at login, Doctor, Install the TV App).</p></div>
 
   <table>
     <tr><th>Command</th><th>What it does</th></tr>
@@ -78,7 +78,7 @@ Library: 6 Movies, 1 Series, 3 Episodes</pre></div>
 
   <h2 id="autostart">mytvflix autostart</h2>
   <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
-  <p>Starts the Server in the background whenever you log in, so the TV always finds it. On a Mac this is a LaunchAgent; on Linux, a systemd user service. <code>off</code> stops doing so, and <code>status</code> shows whether it is on. On and off change what happens at the next login only: the Server running now keeps running.</p>
+  <p>Starts the Server in the background whenever you log in, so the TV always finds it. On a Mac this is a LaunchAgent; on Windows, the same sign-in entry the installer uses (launched with no console window); on Linux, a systemd user service. <code>off</code> stops doing so, and <code>status</code> shows whether it is on. On and off change what happens at the next login only: the Server running now keeps running.</p>
   <div class="code terminal"><pre><span class="prompt">$ </span>mytvflix autostart status
 Start at login is off. Turn it on with: mytvflix autostart on</pre></div>
 
@@ -120,7 +120,7 @@ Installing it: npm install -g --allow-scripts=ffmpeg-static mytvflix@0.2.0
 Restarting the MyTvFlix Server…
 MyTvFlix Server 0.2.0 is running.
 Then open MyTvFlix on each TV and select Update on its Home screen (for older TV Apps: mytvflix tv install, or Update next to the TV on the settings page).</pre></div>
-  <p>On Windows, use <strong>Update now</strong> on the settings page or the MyTvFlix icon by the clock instead (see <a href="windows.html#update">Updating</a>).</p>
+  <p>With the Windows installer, use <strong>Update now</strong> on the settings page or the MyTvFlix icon by the clock instead (see <a href="windows.html#update">Updating</a>); installed with npm on Windows, <code>mytvflix update</code> works too.</p>
 
   <h2>Where things are kept</h2>
   <table>

@@ -7,17 +7,53 @@
 // the icon or its notification), "update" or "quit". When a newer version is found, the Server
 // starts the icon again with the Update item. It removes itself when the Server stops.
 import { spawn } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import { isSea } from "node:sea";
 
 export type TrayScriptOptions = {
   settingsUrl: string;
   /** The Server's process id: the icon goes away when that process is gone. */
   serverPid: number;
-  /** A program (the Server's exe) whose icon is shown. */
+  /** An icon file (.ico) or program (.exe) whose icon is shown. */
   iconPath: string;
   /** A newer version that is out: the menu offers to update to it, and a notification says so once. */
   update?: string;
 };
+
+/**
+ * The icon file to show by the clock on Windows: MyTvFlix's own `mytvflix.ico` (next to
+ * `dist/mytvflix.js` in the npm package, next to `MyTvFlix.exe` in the Windows package, or in
+ * `packaging/windows` when run from the repository), falling back to [execPath] when absent.
+ */
+export function trayIconPath({
+  packaged = isSea(),
+  execPath = process.execPath,
+  scriptPath = currentScriptPath(),
+  exists = existsSync,
+}: {
+  packaged?: boolean;
+  execPath?: string;
+  scriptPath?: string;
+  exists?: (path: string) => boolean;
+} = {}): string {
+  const candidates = packaged
+    ? [join(dirname(execPath), "mytvflix.ico")]
+    : scriptPath
+      ? [join(dirname(scriptPath), "mytvflix.ico"), join(dirname(scriptPath), "..", "packaging", "windows", "mytvflix.ico")]
+      : [];
+  return candidates.find(exists) ?? execPath;
+}
+
+function currentScriptPath(): string | undefined {
+  if (!process.argv[1]) return undefined;
+  try {
+    return realpathSync(process.argv[1]);
+  } catch {
+    return process.argv[1];
+  }
+}
 
 export type TrayCommand = { file: string; args: string[] };
 
@@ -52,6 +88,9 @@ $icon.add_BalloonTipClicked({ Send 'open' })
     ? `$icon.ShowBalloonTip(15000, ${quoted(`MyTvFlix ${update} is out`)}, ${quoted("To install it, select Update to MyTvFlix " + update + " on this icon.")}, [System.Windows.Forms.ToolTipIcon]::Info)
 `
     : "";
+  const loadIcon = /\.ico$/i.test(iconPath)
+    ? `New-Object System.Drawing.Icon(${quoted(iconPath)})`
+    : `[System.Drawing.Icon]::ExtractAssociatedIcon(${quoted(iconPath)})`;
   return `$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -59,7 +98,7 @@ Add-Type -AssemblyName System.Drawing
 function Send([string]$line) { [Console]::Out.WriteLine($line); [Console]::Out.Flush() }
 
 $icon = New-Object System.Windows.Forms.NotifyIcon
-try { $icon.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon(${quoted(iconPath)}) }
+try { $icon.Icon = ${loadIcon} }
 catch { $icon.Icon = [System.Drawing.SystemIcons]::Application }
 $icon.Text = ${quoted("MyTvFlix Server")}
 

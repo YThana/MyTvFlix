@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { AutostartState } from "../src/autostart.js";
 import type { RunningStatus, ServerState } from "../src/control.js";
-import { allRequiredPass, describeResults, runDoctor, type CheckResult, type DoctorSystem } from "../src/doctor.js";
+import { allRequiredPass, describeResults, detectWindowsInstalls, runDoctor, type CheckResult, type DoctorSystem } from "../src/doctor.js";
 
 const running: RunningStatus = {
   movies: 1, series: 0, episodes: 0, titlesWithoutMatch: 0, scanning: false, scanProgress: null, unreadableFiles: [], unmatchedFiles: [],
@@ -158,6 +158,58 @@ describe("mytvflix doctor on Windows", () => {
       detail: expect.stringContaining('"Home WiFi" is set to Public'),
       fix: expect.stringContaining("Network profile type → Private"),
     });
+  });
+
+  it("warns when both the Windows installer and the npm package are installed, saying which is running and how to keep one (#14)", async () => {
+    const installer = "C:\\Users\\Amma\\AppData\\Local\\Programs\\MyTvFlix\\MyTvFlix.exe";
+    const npm = "C:\\Users\\Amma\\AppData\\Roaming\\npm\\mytvflix.cmd";
+
+    const npmRunningWithInstallerAutostart = computer({
+      platform: "win32",
+      autostartStatus: async () => ({ state: "on", where: "HKCU", command: [installer, "--background"] }),
+      windowsInstalls: async () => ({ installer, npm }),
+    });
+    expect(await check(npmRunningWithInstallerAutostart, "Install")).toMatchObject({
+      status: "warn",
+      detail: expect.stringContaining("the npm copy is running now, while start at login runs the installer's MyTvFlix.exe"),
+      fix: expect.stringContaining("npm uninstall -g mytvflix"),
+    });
+
+    const installerRunning = computer({
+      platform: "win32",
+      serverState: async () => ({ state: "running", status: { ...running, server: { ...running.server, program: installer } } }),
+      autostartStatus: async () => ({ state: "on", where: "HKCU", command: [installer, "--background"] }),
+      windowsInstalls: async () => ({ installer, npm }),
+    });
+    expect(await check(installerRunning, "Install")).toMatchObject({
+      status: "warn",
+      detail: expect.stringContaining("the installer's MyTvFlix.exe is running now"),
+      fix: expect.stringContaining("uninstall MyTvFlix Server"),
+    });
+
+    // Only one installed: no warning.
+    expect(await check(computer({ platform: "win32", windowsInstalls: async () => ({ npm }) }), "Install")).toBeUndefined();
+    expect(await check(computer({ platform: "win32", windowsInstalls: async () => ({ installer }) }), "Install")).toBeUndefined();
+  });
+
+  it("detects both the Windows installer and npm global install from their Windows locations (#14)", () => {
+    const installer = "C:\\Users\\Amma\\AppData\\Local\\Programs\\MyTvFlix\\MyTvFlix.exe";
+    const npmCmd = "C:\\Users\\Amma\\AppData\\Roaming\\npm\\mytvflix.cmd";
+    const env = { LOCALAPPDATA: "C:\\Users\\Amma\\AppData\\Local", APPDATA: "C:\\Users\\Amma\\AppData\\Roaming", PATH: "C:\\Windows\\System32" };
+
+    expect(
+      detectWindowsInstalls({ env, packaged: false, scriptPath: "C:\\repo\\src\\main.ts", exists: (p) => p === installer || p === npmCmd }),
+    ).toEqual({ installer, npm: npmCmd });
+
+    expect(
+      detectWindowsInstalls({
+        env: { PATH: "D:\\CustomNpm" },
+        packaged: false,
+        scriptPath: "C:\\repo\\src\\main.ts",
+        uninstallLocation: "D:\\Apps\\MyTvFlix",
+        exists: (p) => p === "D:\\Apps\\MyTvFlix\\MyTvFlix.exe" || p === "D:\\CustomNpm\\mytvflix.cmd",
+      }),
+    ).toEqual({ installer: "D:\\Apps\\MyTvFlix\\MyTvFlix.exe", npm: "D:\\CustomNpm\\mytvflix.cmd" });
   });
 });
 

@@ -32,6 +32,8 @@ export type Autostart = {
 export type AutostartSystem = {
   platform: NodeJS.Platform;
   home: string;
+  /** Windows: %APPDATA%, where the hidden sign-in launcher is kept when running under node.exe. */
+  appData?: string;
   readFile(path: string): Promise<string | undefined>;
   writeFile(path: string, text: string): Promise<void>;
   removeFile(path: string): Promise<void>;
@@ -43,6 +45,7 @@ export type AutostartSystem = {
 export const LAUNCH_AGENT_LABEL = "com.mytvflix.server";
 export const WINDOWS_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 export const WINDOWS_RUN_VALUE = "MyTvFlix";
+export const WINDOWS_LAUNCHER_FILE = "start-at-login.js";
 export const SYSTEMD_UNIT = "mytvflix.service";
 
 /**
@@ -133,19 +136,84 @@ function xmlUnescape(text: string): string {
 
 function windowsRun(system: AutostartSystem): Autostart {
   const where = `${WINDOWS_RUN_KEY}\\${WINDOWS_RUN_VALUE}`;
+  const launcher = windowsLauncherPath(system);
   return {
     async status() {
       const output = await system.run("reg.exe", ["query", WINDOWS_RUN_KEY, "/v", WINDOWS_RUN_VALUE]).catch(() => undefined);
       const line = output && new RegExp(`^\\s*${WINDOWS_RUN_VALUE}\\s+REG_(?:EXPAND_)?SZ\\s+(.*)$`, "m").exec(output)?.[1];
-      return stateOf(line ? splitWindowsCommandLine(line.trim()) : undefined, where, system);
+      const raw = line ? splitWindowsCommandLine(line.trim()) : undefined;
+      if (!raw || raw.length === 0) return { state: "off", where };
+      const script = windowsLauncherFromRun(raw);
+      if (script) {
+        if (!system.exists(script)) return { state: "broken", where, command: raw, missing: script };
+        const text = await system.readFile(script);
+        const inner = text !== undefined ? parseWindowsHiddenLauncher(text) : undefined;
+        if (!inner || inner.length === 0) return { state: "broken", where, command: raw, missing: script };
+        return stateOf(inner, where, system);
+      }
+      return stateOf(raw, where, system);
     },
     async enable(command) {
-      await system.run("reg.exe", ["add", WINDOWS_RUN_KEY, "/v", WINDOWS_RUN_VALUE, "/t", "REG_SZ", "/d", windowsCommandLine(command), "/f"]);
+      let value: string;
+      if (isWindowsGuiExecutable(command[0])) {
+        value = windowsCommandLine(command);
+        await system.removeFile(launcher);
+      } else {
+        // node.exe is a console program, so running it directly from Run opens a console window
+        // at every sign-in. Launch it through a hidden WSH JScript wrapper instead.
+        await system.writeFile(launcher, windowsHiddenLauncher(command));
+        value = windowsCommandLine(["wscript.exe", "//B", "//Nologo", "//E:JScript", launcher]);
+      }
+      await system.run("reg.exe", ["add", WINDOWS_RUN_KEY, "/v", WINDOWS_RUN_VALUE, "/t", "REG_SZ", "/d", value, "/f"]);
     },
     async disable() {
       await system.run("reg.exe", ["delete", WINDOWS_RUN_KEY, "/v", WINDOWS_RUN_VALUE, "/f"]).catch(() => undefined);
+      await system.removeFile(launcher);
     },
   };
+}
+
+export function windowsLauncherPath(system: Pick<AutostartSystem, "home" | "appData">): string {
+  const appData = system.appData || win32.join(system.home, "AppData", "Roaming");
+  return win32.join(appData, "MyTvFlix", WINDOWS_LAUNCHER_FILE);
+}
+
+function isWindowsGuiExecutable(program: string | undefined): boolean {
+  return program !== undefined && win32.basename(program).toLowerCase() === "mytvflix.exe";
+}
+
+function windowsLauncherFromRun(command: string[]): string | undefined {
+  if (!command[0] || win32.basename(command[0]).toLowerCase() !== "wscript.exe") return undefined;
+  const script = command.at(-1);
+  return script && !script.startsWith("//") && /\.js$/i.test(script) ? script : undefined;
+}
+
+/**
+ * A tiny JScript launcher run by `wscript.exe //B //Nologo //E:JScript`, so starting `node.exe`
+ * at Windows sign-in opens no console window (window style 0 = hidden). Non-ASCII characters are
+ * `\uXXXX`-escaped so Windows Script Host reads the same paths under any system code page.
+ */
+export function windowsHiddenLauncher(command: string[]): string {
+  const line = jscriptString(windowsCommandLine(command));
+  return `// Starts the MyTvFlix Server in the background at Windows sign-in, with no console window.
+// Made by \`mytvflix autostart on\`; \`mytvflix autostart off\` removes it.
+new ActiveXObject("WScript.Shell").Run(${line}, 0, false);
+`;
+}
+
+function parseWindowsHiddenLauncher(text: string): string[] | undefined {
+  const literal = /\.Run\(("(?:\\.|[^"\\])*"),\s*0,\s*false\)/.exec(text)?.[1];
+  if (!literal) return undefined;
+  try {
+    const line = JSON.parse(literal) as unknown;
+    return typeof line === "string" ? splitWindowsCommandLine(line) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function jscriptString(text: string): string {
+  return JSON.stringify(text).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /** The program always in quotes (as the installer writes it), other arguments when they have a space. */
@@ -208,6 +276,7 @@ export function realSystem(): AutostartSystem {
   return {
     platform: process.platform,
     home: homedir(),
+    appData: process.env.APPDATA,
     readFile: (path) => readFile(path, "utf8").catch(() => undefined),
     writeFile: async (path, text) => {
       await mkdir(dirname(path), { recursive: true });

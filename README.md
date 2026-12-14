@@ -53,7 +53,7 @@ mytvflix
 
 If the Mac asks whether Terminal may find devices on your local network, select **Allow**.
 
-**🪟 Windows.** Download **`MyTvFlix-Setup-<version>.exe`** from the [latest release](https://github.com/YThana/MyTvFlix/releases/latest) and run it. If Windows warns "Windows protected your PC", select **More info → Run anyway**. When the firewall asks, allow **Private networks**.
+**🪟 Windows.** Download **`MyTvFlix-Setup-<version>.exe`** from the [latest release](https://github.com/YThana/MyTvFlix/releases/latest) and run it (no Node.js needed). If Windows warns "Windows protected your PC", select **More info → Run anyway**. When the firewall asks, allow **Private networks**. Or, with Node.js 22.13+, the same `npm install -g --allow-scripts=ffmpeg-static mytvflix` and `mytvflix` commands work in PowerShell too (with the tray icon and every `mytvflix` command).
 
 👉 Full steps: [Mac](https://ythana.github.io/MyTvFlix/mac.html) · [Windows](https://ythana.github.io/MyTvFlix/windows.html)
 
@@ -100,7 +100,7 @@ You can give an AI assistant (Claude, ChatGPT, Copilot…) this page's link and 
 
 - **Keep the computer on while you watch.** MyTvFlix stops it sleeping during playback, but a closed laptop lid still sends it to sleep (the [guide](https://ythana.github.io/MyTvFlix/help.html#sleep) shows how to change that).
 - **Use it at home only.** Anyone on your Wi-Fi can watch, unless you turn on **Only approved TVs** on the settings page. Don't use it on shared Wi-Fi such as a dormitory, office or café, and never open it to the internet. See [Security](https://ythana.github.io/MyTvFlix/help.html#security).
-- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (on Windows, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen.
+- **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (with the Windows installer, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen.
 
 ## For developers
 

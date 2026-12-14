@@ -20,7 +20,7 @@ Then open `http://localhost:8800` on the same computer to add your Media Folders
 Follow the [step-by-step guide](https://ythana.github.io/MyTvFlix/) (with pictures):
 
 - [Mac and Linux](https://ythana.github.io/MyTvFlix/mac.html)
-- [Windows](https://ythana.github.io/MyTvFlix/windows.html) (installer, no Node.js needed)
+- [Windows](https://ythana.github.io/MyTvFlix/windows.html) (installer with no Node.js needed, or npm)
 - [Install the TV App](https://ythana.github.io/MyTvFlix/tv-app.html)
 - [Commands](https://ythana.github.io/MyTvFlix/commands.html)
 - [Help and troubleshooting](https://ythana.github.io/MyTvFlix/help.html)

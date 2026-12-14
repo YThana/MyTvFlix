@@ -38,6 +38,7 @@ Name: "startatlogin"; Description: "Start MyTvFlix when I sign in to Windows (re
 
 [Files]
 Source: "{#AppFiles}\MyTvFlix.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppFiles}\mytvflix.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppFiles}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppFiles}\ffmpeg.LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#AppFiles}\ffmpeg.README"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -46,18 +47,22 @@ Source: "{#AppFiles}\ffmpeg.README"; DestDir: "{app}"; Flags: ignoreversion skip
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "MyTvFlix"; ValueData: """{app}\MyTvFlix.exe"" --background"; Flags: uninsdeletevalue; Tasks: startatlogin
 
 [Icons]
-Name: "{autoprograms}\MyTvFlix\MyTvFlix"; Filename: "{app}\MyTvFlix.exe"; Parameters: "--background --open-settings"; Comment: "Start the MyTvFlix Server (if it isn't running) and open its settings page"
+Name: "{autoprograms}\MyTvFlix\MyTvFlix"; Filename: "{app}\MyTvFlix.exe"; Parameters: "--background --open-settings"; IconFilename: "{app}\mytvflix.ico"; Comment: "Start the MyTvFlix Server (if it isn't running) and open its settings page"
 Name: "{autoprograms}\MyTvFlix\Uninstall MyTvFlix"; Filename: "{uninstallexe}"
 
 [Run]
 Filename: "{app}\MyTvFlix.exe"; Parameters: "--background --open-settings"; Description: "Start MyTvFlix now and open its settings page"; Flags: nowait postinstall
 
 [Code]
-// Stops a running Server (and so its tray icon) before its files are replaced or removed.
+// Stops any running Server (MyTvFlix.exe or the npm package) before files are replaced or removed.
 procedure StopServer();
 var
   ResultCode: Integer;
 begin
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "try { Invoke-RestMethod -UseBasicParsing -Method Post -Uri http://127.0.0.1:8800/api/quit -ContentType ''application/json'' -Body ''{}'' -TimeoutSec 2 | Out-Null } catch {}"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MyTvFlix.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
 end;

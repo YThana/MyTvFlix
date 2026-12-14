@@ -14,8 +14,14 @@ function fakeSystem(platform: NodeJS.Platform, home: string, existing: string[] 
     platform,
     home,
     readFile: async (path) => files.get(path),
-    writeFile: async (path, text) => void files.set(path, text),
-    removeFile: async (path) => void files.delete(path),
+    writeFile: async (path, text) => {
+      files.set(path, text);
+      present.add(path);
+    },
+    removeFile: async (path) => {
+      files.delete(path);
+      present.delete(path);
+    },
     exists: (path) => present.has(path),
     run: async (file, args) => {
       runs.push([file, ...args]);
@@ -76,20 +82,52 @@ describe("Start at login on macOS: a LaunchAgent", () => {
 describe("Start at login on Windows: the sign-in entry the installer also uses", () => {
   const node = "C:\\Program Files\\nodejs\\node.exe";
   const script = "C:\\Users\\Amma\\AppData\\Roaming\\npm\\node_modules\\mytvflix\\dist\\mytvflix.js";
+  const launcher = "C:\\Users\\Amma\\AppData\\Roaming\\MyTvFlix\\start-at-login.js";
   const where = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\MyTvFlix";
 
-  it("sets the MyTvFlix Run value to the command, quoted, and reads it back", async () => {
+  it("launches node.exe through a hidden WSH JScript wrapper so no console window opens at sign-in (#14)", async () => {
     const pc = fakeSystem("win32", "C:\\Users\\Amma", [node, script]);
     const autostart = autostartFor(pc.system);
 
-    await autostart.enable([node, script, "start", "--background", "--data-folder", "D:\\MyTvFlix data"]);
+    await autostart.enable([node, script, "start", "--background", "--data-folder", "D:\\தமிழ் data"]);
 
-    expect(pc.registry.get("MyTvFlix")).toBe(`"${node}" ${script} start --background --data-folder "D:\\MyTvFlix data"`);
+    expect(pc.registry.get("MyTvFlix")).toBe(`"wscript.exe" //B //Nologo //E:JScript ${launcher}`);
+    expect(pc.files.get(launcher)).toContain('new ActiveXObject("WScript.Shell").Run(');
+    expect(pc.files.get(launcher)).toContain(", 0, false);");
+    // Non-ASCII characters are \uXXXX-escaped so WSH reads them under any code page.
+    expect(pc.files.get(launcher)).not.toMatch(/[^\x20-\x7e\r\n]/);
     expect(await autostart.status()).toEqual({
       state: "on",
       where,
-      command: [node, script, "start", "--background", "--data-folder", "D:\\MyTvFlix data"],
+      command: [node, script, "start", "--background", "--data-folder", "D:\\தமிழ் data"],
     });
+  });
+
+  it("is broken when the hidden launcher, node.exe, or the Server's script has gone (#14)", async () => {
+    const pc = fakeSystem("win32", "C:\\Users\\Amma", [node, script]);
+    const autostart = autostartFor(pc.system);
+    await autostart.enable([node, script, "start", "--background"]);
+
+    pc.present.delete(script);
+    expect(await autostart.status()).toMatchObject({ state: "broken", missing: script });
+
+    pc.present.add(script);
+    pc.present.delete(launcher);
+    expect(await autostart.status()).toMatchObject({ state: "broken", missing: launcher });
+  });
+
+  it("writes MyTvFlix.exe directly to the Run value and removes any old wrapper", async () => {
+    const exe = "C:\\Users\\Amma\\AppData\\Local\\Programs\\MyTvFlix\\MyTvFlix.exe";
+    const pc = fakeSystem("win32", "C:\\Users\\Amma", [node, script, exe]);
+    const autostart = autostartFor(pc.system);
+    await autostart.enable([node, script, "start", "--background"]);
+    expect(pc.files.has(launcher)).toBe(true);
+
+    await autostart.enable([exe, "--background"]);
+
+    expect(pc.registry.get("MyTvFlix")).toBe(`"${exe}" --background`);
+    expect(pc.files.has(launcher)).toBe(false);
+    expect(await autostart.status()).toEqual({ state: "on", where, command: [exe, "--background"] });
   });
 
   it("reads the installer's entry as on", async () => {
@@ -100,7 +138,7 @@ describe("Start at login on Windows: the sign-in entry the installer also uses",
     expect(await autostartFor(pc.system).status()).toEqual({ state: "on", where, command: [exe, "--background"] });
   });
 
-  it("off deletes the Run value; off again is fine", async () => {
+  it("off deletes both the Run value and the hidden launcher; off again is fine", async () => {
     const pc = fakeSystem("win32", "C:\\Users\\Amma", [node, script]);
     const autostart = autostartFor(pc.system);
     await autostart.enable([node, script, "start", "--background"]);
@@ -109,6 +147,7 @@ describe("Start at login on Windows: the sign-in entry the installer also uses",
     await autostart.disable();
 
     expect(pc.registry.has("MyTvFlix")).toBe(false);
+    expect(pc.files.has(launcher)).toBe(false);
     expect(await autostart.status()).toEqual({ state: "off", where });
   });
 });

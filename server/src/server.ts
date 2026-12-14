@@ -459,8 +459,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     installUpdate: releaseCheck?.status().canInstall ? () => releaseCheck.install() : undefined,
     close: async () => {
       keepAwake?.close();
-      await announcement?.stop();
-      await shutDown();
+      await Promise.all([shutDown(), announcement?.stop()]);
     },
   };
 }

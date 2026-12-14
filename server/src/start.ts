@@ -8,6 +8,7 @@ import { mkdir, rename, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { format, parseArgs } from "node:util";
 import { autostartFor, backgroundStartCommand } from "./autostart.js";
+import { serverState } from "./control.js";
 import { lanAddresses } from "./home-network.js";
 import { realDoctorSystem, runDoctor } from "./doctor.js";
 import { TvAppRelease, tvInstallFor } from "./tv-app-release.js";
@@ -15,7 +16,7 @@ import { systemLock } from "./keep-awake.js";
 import { keepConsoleIn, LogBuffer } from "./log-buffer.js";
 import { defaultDataFolder, loadServerId } from "./server-id.js";
 import { DEFAULT_SETTINGS_PORT, SERVER_VERSION, startServer, type RunningServer } from "./server.js";
-import { openInBrowser, startTray, type Tray } from "./tray.js";
+import { openInBrowser, startTray, trayIconPath, type Tray } from "./tray.js";
 import { githubLatestRelease, updateHow, windowsInstallerUpdate } from "./updates.js";
 
 export const DEFAULT_PORT = 8801;
@@ -88,7 +89,12 @@ export async function start(args: string[]): Promise<void> {
   // The TMDB key is never printed.
   const tmdbKey = (values["tmdb-key"] || process.env.MYTVFLIX_TMDB_KEY || "").trim() || undefined;
 
-  let stop = () => {};
+  // A quit request (POST /api/quit) can arrive as soon as the settings port listens, while
+  // mDNS probing is still finishing inside startServer(); remember it and stop right away.
+  let quitRequested = false;
+  let stop = () => {
+    quitRequested = true;
+  };
   // A newer version found before the tray icon is up is shown when it comes up.
   let foundUpdate: string | undefined;
   let showUpdateInTray = (_version: string) => {};
@@ -120,7 +126,7 @@ export async function start(args: string[]): Promise<void> {
     id,
     announce: true,
     tmdbKey,
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "EADDRINUSE" && values.background) {
       // Most likely the Server is already running (started at login, then again from the Start menu).
@@ -128,7 +134,16 @@ export async function start(args: string[]): Promise<void> {
       if (values["open-settings"]) openInBrowser(`http://localhost:${settingsPort}`);
       process.exit(0);
     }
-    if (code === "EADDRINUSE") fail(`A port is already in use (${(error as Error).message}). Choose others with --port and --settings-port.`);
+    if (code === "EADDRINUSE") {
+      const existing = await serverState(settingsPort);
+      if (existing.state === "running") {
+        fail(
+          `A MyTvFlix Server is already running (process ${existing.status.server.pid}). ` +
+            "Stop it first with `mytvflix stop`, or run `mytvflix open` to open its settings page.",
+        );
+      }
+      fail(`A port is already in use (${(error as Error).message}). Choose others with --port and --settings-port.`);
+    }
     throw error;
   });
 
@@ -152,16 +167,26 @@ export async function start(args: string[]): Promise<void> {
   console.log(`Video list: http://${addresses[0] ?? "127.0.0.1"}:${server.port}/v1/versions`);
 
   let tray: Tray | undefined;
+  let stopping = false;
   stop = () => {
+    if (stopping) return;
+    stopping = true;
     console.log("Stopping the MyTvFlix Server.");
+    // Exit promptly even if mDNS goodbye or the Windows tray helper takes too long to close.
+    const forceExit = setTimeout(() => process.exit(0), 5_000);
+    forceExit.unref();
     void Promise.allSettled([tray?.close(), server.close()]).finally(() => process.exit(0));
   };
+  if (quitRequested) {
+    stop();
+    return;
+  }
   if (process.platform === "win32") {
     const showTray = (update?: string) =>
       startTray({
         settingsUrl,
         serverPid: process.pid,
-        iconPath: process.execPath,
+        iconPath: trayIconPath(),
         update: server.installUpdate ? update : undefined,
         onOpenSettings: () => openInBrowser(settingsUrl),
         onUpdate: () => {
