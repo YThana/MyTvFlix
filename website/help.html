@@ -40,7 +40,7 @@
   </ol></nav>
 
   <h2 id="doctor">Run the Doctor</h2>
-  <p>On the settings page (<a href="http://localhost:8800">http://localhost:8800</a>), see <strong>Doctor</strong>, or on a Mac or Linux run <code>mytvflix doctor</code>.</p>
+  <p>On the settings page (<a href="http://localhost:8800">http://localhost:8800</a>), see <strong>Doctor</strong>, or run <code>mytvflix doctor</code> (Mac, Linux, or Windows with npm).</p>
   <figure><img src="assets/screens/settings-doctor.png" alt="The Doctor on the settings page: a list of checks with ticks, one warning about the TMDB key with its fix, and a Check again button" width="1760" height="908" loading="lazy"></figure>
   <p>It checks:</p>
   <ul>
@@ -48,7 +48,7 @@
     <li>the computer is on a home network;</li>
     <li>on a Mac, the <strong>Local Network</strong> permission is on (System Settings → Privacy &amp; Security → Local Network);</li>
     <li>the Server's announcement reaches the Wi-Fi, so the TV finds it by itself;</li>
-    <li>on Windows, the firewall lets it through and the Wi-Fi is set to <strong>Private</strong>;</li>
+    <li>on Windows, the firewall lets it through, the Wi-Fi is set to <strong>Private</strong>, and warns if both the installer and npm package are installed;</li>
     <li>the Media Folders can be read, there is a TMDB key, keep awake and start at login are on.</li>
   </ul>
 
@@ -88,7 +88,7 @@
     <li><strong>Only this computer can change the settings.</strong> The settings page listens on this computer only, and refuses requests from other web sites open in the browser.</li>
     <li><strong>Never expose the Server to the internet.</strong> Don't forward its ports on your router or put it behind a tunnel: it is not built for that.</li>
     <li><strong>The TMDB key</strong> stays on this computer. It is never printed or logged, and the settings page only ever shows its last 4 characters.</li>
-    <li><strong>The TV App</strong> on GitHub Releases is signed with the project's release key, and <code>mytvflix tv install</code> checks it against the release's checksums before installing. The Windows <strong>Update</strong> checks the new installer the same way before running it.</li>
+    <li><strong>The TV App</strong> on GitHub Releases is signed with the project's release key, and both <code>mytvflix tv install</code> and the TV App's own <strong>Update</strong> button check it against the release's checksums before installing. The Windows <strong>Update</strong> checks the new installer the same way before running it.</li>
     <li><strong>Checking for updates.</strong> Once a day, the Server asks GitHub for the number of the latest MyTvFlix version, to tell you when a newer one is out. That request is all it sends: nothing about your Library, your TVs or you. Turn it off on the settings page, under <strong>Updates</strong>. Nothing is ever installed unless you choose to update.</li>
   </ul>
   <p>To report a security problem, open a GitHub issue without the details and ask for a private contact.</p>

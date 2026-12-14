@@ -1,0 +1,1374 @@
+{
+  "fps": 60,
+  "duration": 80.9736,
+  "durationInFrames": 4859,
+  "voice": "af_heart",
+  "beat": {
+    "bpm": 96,
+    "t0": 14.079
+  },
+  "cues": {
+    "h1": {
+      "start": 1.4,
+      "end": 5.2659,
+      "text": "You've got a whole collection of films, sitting in a folder on your computer.",
+      "scene": "hook",
+      "words": [
+        {
+          "w": "You've",
+          "start": 1.4,
+          "end": 1.58
+        },
+        {
+          "w": "got",
+          "start": 1.58,
+          "end": 1.7
+        },
+        {
+          "w": "a",
+          "start": 1.7,
+          "end": 1.84
+        },
+        {
+          "w": "whole",
+          "start": 1.84,
+          "end": 2.04
+        },
+        {
+          "w": "collection",
+          "start": 2.04,
+          "end": 2.46
+        },
+        {
+          "w": "of",
+          "start": 2.46,
+          "end": 2.68
+        },
+        {
+          "w": "films",
+          "start": 2.68,
+          "end": 3.16
+        },
+        {
+          "w": "sitting",
+          "start": 3.16,
+          "end": 3.62
+        },
+        {
+          "w": "in",
+          "start": 3.62,
+          "end": 3.86
+        },
+        {
+          "w": "a",
+          "start": 3.86,
+          "end": 3.9
+        },
+        {
+          "w": "folder",
+          "start": 3.9,
+          "end": 4.2
+        },
+        {
+          "w": "on",
+          "start": 4.2,
+          "end": 4.56
+        },
+        {
+          "w": "your",
+          "start": 4.56,
+          "end": 4.64
+        },
+        {
+          "w": "computer.",
+          "start": 4.64,
+          "end": 5.2
+        }
+      ]
+    },
+    "h2": {
+      "start": 5.7659,
+      "end": 8.266,
+      "text": "And every movie night, it's the same routine.",
+      "scene": "hook",
+      "words": [
+        {
+          "w": "And",
+          "start": 5.7659,
+          "end": 5.8659
+        },
+        {
+          "w": "every",
+          "start": 5.8659,
+          "end": 6.0859
+        },
+        {
+          "w": "movie",
+          "start": 6.0859,
+          "end": 6.3259
+        },
+        {
+          "w": "night,",
+          "start": 6.3259,
+          "end": 6.6059
+        },
+        {
+          "w": "it's",
+          "start": 6.9859,
+          "end": 7.1859
+        },
+        {
+          "w": "the",
+          "start": 7.1859,
+          "end": 7.3059
+        },
+        {
+          "w": "same",
+          "start": 7.3059,
+          "end": 7.5459
+        },
+        {
+          "w": "routine.",
+          "start": 7.5459,
+          "end": 7.8659
+        }
+      ]
+    },
+    "h3": {
+      "start": 8.566,
+      "end": 9.9294,
+      "text": "Copy it to a pendrive.",
+      "scene": "hook",
+      "words": [
+        {
+          "w": "Copy",
+          "start": 8.566,
+          "end": 8.846
+        },
+        {
+          "w": "it",
+          "start": 8.846,
+          "end": 8.986
+        },
+        {
+          "w": "to",
+          "start": 8.986,
+          "end": 9.106
+        },
+        {
+          "w": "a",
+          "start": 9.106,
+          "end": 9.186
+        },
+        {
+          "w": "pen",
+          "start": 9.186,
+          "end": 9.326
+        },
+        {
+          "w": "drive.",
+          "start": 9.326,
+          "end": 9.666
+        }
+      ]
+    },
+    "h4": {
+      "start": 10.1494,
+      "end": 11.3126,
+      "text": "Find the right cable.",
+      "scene": "hook",
+      "words": [
+        {
+          "w": "Find",
+          "start": 10.1494,
+          "end": 10.3894
+        },
+        {
+          "w": "the",
+          "start": 10.3894,
+          "end": 10.5294
+        },
+        {
+          "w": "right",
+          "start": 10.5294,
+          "end": 10.6894
+        },
+        {
+          "w": "cable.",
+          "start": 10.6894,
+          "end": 11.0294
+        }
+      ]
+    },
+    "h5": {
+      "start": 11.5326,
+      "end": 12.589,
+      "text": "And hope it plays.",
+      "scene": "hook",
+      "words": [
+        {
+          "w": "And",
+          "start": 11.5326,
+          "end": 11.6526
+        },
+        {
+          "w": "hope",
+          "start": 11.6526,
+          "end": 11.8326
+        },
+        {
+          "w": "it",
+          "start": 11.8326,
+          "end": 11.9926
+        },
+        {
+          "w": "plays.",
+          "start": 11.9926,
+          "end": 12.2126
+        }
+      ]
+    },
+    "r1": {
+      "start": 14.139,
+      "end": 15.5714,
+      "text": "Meet MyTvFlix.",
+      "scene": "reveal",
+      "words": [
+        {
+          "w": "Meet",
+          "start": 14.139,
+          "end": 14.359
+        },
+        {
+          "w": "my",
+          "start": 14.359,
+          "end": 14.519
+        },
+        {
+          "w": "TV",
+          "start": 14.519,
+          "end": 14.819
+        },
+        {
+          "w": "flicks.",
+          "start": 14.819,
+          "end": 15.299
+        }
+      ]
+    },
+    "r2": {
+      "start": 16.1214,
+      "end": 20.1255,
+      "text": "Your movies and series, on your Google TV. Over your home Wi-Fi.",
+      "scene": "reveal",
+      "words": [
+        {
+          "w": "Your",
+          "start": 16.1214,
+          "end": 16.2414
+        },
+        {
+          "w": "move",
+          "start": 16.2414,
+          "end": 16.4414
+        },
+        {
+          "w": "is",
+          "start": 16.4414,
+          "end": 16.6214
+        },
+        {
+          "w": "in",
+          "start": 16.6214,
+          "end": 16.7814
+        },
+        {
+          "w": "series",
+          "start": 16.7814,
+          "end": 16.9814
+        },
+        {
+          "w": "on",
+          "start": 16.9814,
+          "end": 17.5614
+        },
+        {
+          "w": "your",
+          "start": 17.5614,
+          "end": 17.6614
+        },
+        {
+          "w": "Google",
+          "start": 17.6614,
+          "end": 17.8614
+        },
+        {
+          "w": "TV,",
+          "start": 17.8614,
+          "end": 18.2414
+        },
+        {
+          "w": "over",
+          "start": 18.7614,
+          "end": 19.0814
+        },
+        {
+          "w": "your",
+          "start": 19.0814,
+          "end": 19.2214
+        },
+        {
+          "w": "home",
+          "start": 19.2214,
+          "end": 19.4414
+        },
+        {
+          "w": "Wi",
+          "start": 19.4414,
+          "end": 19.6414
+        },
+        {
+          "w": "-Fi.",
+          "start": 19.6414,
+          "end": 19.9814
+        }
+      ]
+    },
+    "s1": {
+      "start": 20.8755,
+      "end": 24.5845,
+      "text": "Start it on your Mac, Windows or Linux computer, with one command.",
+      "scene": "setup",
+      "words": [
+        {
+          "w": "Start",
+          "start": 20.8755,
+          "end": 21.0755
+        },
+        {
+          "w": "it",
+          "start": 21.0755,
+          "end": 21.2355
+        },
+        {
+          "w": "on",
+          "start": 21.2355,
+          "end": 21.3355
+        },
+        {
+          "w": "your",
+          "start": 21.3355,
+          "end": 21.4155
+        },
+        {
+          "w": "Mac,",
+          "start": 21.4155,
+          "end": 21.6555
+        },
+        {
+          "w": "Windows,",
+          "start": 21.9955,
+          "end": 22.3155
+        },
+        {
+          "w": "or",
+          "start": 22.6155,
+          "end": 22.6355
+        },
+        {
+          "w": "Linux",
+          "start": 22.6355,
+          "end": 22.8155
+        },
+        {
+          "w": "computer",
+          "start": 22.8155,
+          "end": 23.2555
+        },
+        {
+          "w": "with",
+          "start": 23.2555,
+          "end": 23.7555
+        },
+        {
+          "w": "one",
+          "start": 23.7555,
+          "end": 23.9555
+        },
+        {
+          "w": "command.",
+          "start": 23.9555,
+          "end": 24.2555
+        }
+      ]
+    },
+    "s2": {
+      "start": 25.1845,
+      "end": 27.5124,
+      "text": "Point it at your Movies and Series folders.",
+      "scene": "folders",
+      "words": [
+        {
+          "w": "Point",
+          "start": 25.1845,
+          "end": 25.3445
+        },
+        {
+          "w": "it",
+          "start": 25.3445,
+          "end": 25.5245
+        },
+        {
+          "w": "at",
+          "start": 25.5245,
+          "end": 25.5845
+        },
+        {
+          "w": "your",
+          "start": 25.5845,
+          "end": 25.6845
+        },
+        {
+          "w": "move",
+          "start": 25.6845,
+          "end": 25.8845
+        },
+        {
+          "w": "is",
+          "start": 25.8845,
+          "end": 26.0645
+        },
+        {
+          "w": "and",
+          "start": 26.0645,
+          "end": 26.4045
+        },
+        {
+          "w": "series",
+          "start": 26.4045,
+          "end": 26.6645
+        },
+        {
+          "w": "folders.",
+          "start": 26.6645,
+          "end": 27.1245
+        }
+      ]
+    },
+    "s3": {
+      "start": 28.1124,
+      "end": 31.9962,
+      "text": "Messy file names? No problem. It works out what each one is.",
+      "scene": "names",
+      "words": [
+        {
+          "w": "Messy",
+          "start": 28.1124,
+          "end": 28.4524
+        },
+        {
+          "w": "file",
+          "start": 28.4524,
+          "end": 28.6124
+        },
+        {
+          "w": "names,",
+          "start": 28.6124,
+          "end": 28.9524
+        },
+        {
+          "w": "no",
+          "start": 29.5724,
+          "end": 29.7124
+        },
+        {
+          "w": "problem.",
+          "start": 29.7124,
+          "end": 30.0324
+        },
+        {
+          "w": "It",
+          "start": 30.6524,
+          "end": 30.6724
+        },
+        {
+          "w": "works",
+          "start": 30.6724,
+          "end": 30.8324
+        },
+        {
+          "w": "out",
+          "start": 30.8324,
+          "end": 31.0724
+        },
+        {
+          "w": "what",
+          "start": 31.0724,
+          "end": 31.2324
+        },
+        {
+          "w": "each",
+          "start": 31.2324,
+          "end": 31.3724
+        },
+        {
+          "w": "one",
+          "start": 31.3724,
+          "end": 31.5924
+        },
+        {
+          "w": "is.",
+          "start": 31.5924,
+          "end": 31.8324
+        }
+      ]
+    },
+    "t1": {
+      "start": 32.7463,
+      "end": 36.9251,
+      "text": "Then open the app on your TV. It finds your computer, all by itself.",
+      "scene": "tv",
+      "words": [
+        {
+          "w": "Then",
+          "start": 32.7463,
+          "end": 32.8463
+        },
+        {
+          "w": "open",
+          "start": 32.8463,
+          "end": 33.1063
+        },
+        {
+          "w": "the",
+          "start": 33.1063,
+          "end": 33.3063
+        },
+        {
+          "w": "app",
+          "start": 33.3063,
+          "end": 33.5063
+        },
+        {
+          "w": "on",
+          "start": 33.5063,
+          "end": 33.6663
+        },
+        {
+          "w": "your",
+          "start": 33.6663,
+          "end": 33.7663
+        },
+        {
+          "w": "TV.",
+          "start": 33.7663,
+          "end": 34.0263
+        },
+        {
+          "w": "It",
+          "start": 34.7463,
+          "end": 34.8463
+        },
+        {
+          "w": "finds",
+          "start": 34.8463,
+          "end": 35.0463
+        },
+        {
+          "w": "your",
+          "start": 35.0463,
+          "end": 35.2863
+        },
+        {
+          "w": "computer",
+          "start": 35.2863,
+          "end": 35.6063
+        },
+        {
+          "w": "all",
+          "start": 35.6063,
+          "end": 36.0863
+        },
+        {
+          "w": "by",
+          "start": 36.0863,
+          "end": 36.2863
+        },
+        {
+          "w": "itself.",
+          "start": 36.2863,
+          "end": 36.6063
+        }
+      ]
+    },
+    "t2": {
+      "start": 37.5251,
+      "end": 40.4452,
+      "text": "And your library looks like a real streaming service.",
+      "scene": "library",
+      "words": [
+        {
+          "w": "And",
+          "start": 37.5251,
+          "end": 37.6251
+        },
+        {
+          "w": "your",
+          "start": 37.6251,
+          "end": 37.7251
+        },
+        {
+          "w": "library",
+          "start": 37.7251,
+          "end": 38.1451
+        },
+        {
+          "w": "looks",
+          "start": 38.1451,
+          "end": 38.7251
+        },
+        {
+          "w": "like",
+          "start": 38.7251,
+          "end": 38.9651
+        },
+        {
+          "w": "a",
+          "start": 38.9651,
+          "end": 39.0851
+        },
+        {
+          "w": "real",
+          "start": 39.0851,
+          "end": 39.2851
+        },
+        {
+          "w": "streaming",
+          "start": 39.2851,
+          "end": 39.6651
+        },
+        {
+          "w": "service.",
+          "start": 39.6651,
+          "end": 40.1451
+        }
+      ]
+    },
+    "t3": {
+      "start": 40.7252,
+      "end": 41.4858,
+      "text": "Posters.",
+      "scene": "library",
+      "words": [
+        {
+          "w": "Posters",
+          "start": 40.7252,
+          "end": 41.1652
+        }
+      ]
+    },
+    "t4": {
+      "start": 41.6658,
+      "end": 42.5208,
+      "text": "Descriptions.",
+      "scene": "library",
+      "words": [
+        {
+          "w": "Descriptions",
+          "start": 41.6658,
+          "end": 42.1258
+        }
+      ]
+    },
+    "t5": {
+      "start": 42.7008,
+      "end": 44.3638,
+      "text": "Series, season by season.",
+      "scene": "library",
+      "words": [
+        {
+          "w": "Series,",
+          "start": 42.7008,
+          "end": 43.0208
+        },
+        {
+          "w": "season",
+          "start": 43.3608,
+          "end": 43.4808
+        },
+        {
+          "w": "by",
+          "start": 43.4808,
+          "end": 43.7608
+        },
+        {
+          "w": "season.",
+          "start": 43.7608,
+          "end": 44.1208
+        }
+      ]
+    },
+    "p1": {
+      "start": 45.1138,
+      "end": 48.5001,
+      "text": "It picks up right where you left off, on any TV in the house.",
+      "scene": "resume",
+      "words": [
+        {
+          "w": "It",
+          "start": 45.1138,
+          "end": 45.1938
+        },
+        {
+          "w": "picks",
+          "start": 45.1938,
+          "end": 45.3538
+        },
+        {
+          "w": "up",
+          "start": 45.3538,
+          "end": 45.5538
+        },
+        {
+          "w": "right",
+          "start": 45.5538,
+          "end": 45.8138
+        },
+        {
+          "w": "where",
+          "start": 45.8138,
+          "end": 46.0338
+        },
+        {
+          "w": "you",
+          "start": 46.0338,
+          "end": 46.1738
+        },
+        {
+          "w": "left",
+          "start": 46.1738,
+          "end": 46.3138
+        },
+        {
+          "w": "off,",
+          "start": 46.3138,
+          "end": 46.5938
+        },
+        {
+          "w": "on",
+          "start": 46.9938,
+          "end": 47.1738
+        },
+        {
+          "w": "any",
+          "start": 47.1738,
+          "end": 47.2938
+        },
+        {
+          "w": "TV",
+          "start": 47.2938,
+          "end": 47.6538
+        },
+        {
+          "w": "in",
+          "start": 47.6538,
+          "end": 47.9138
+        },
+        {
+          "w": "the",
+          "start": 47.9138,
+          "end": 47.9738
+        },
+        {
+          "w": "house.",
+          "start": 47.9738,
+          "end": 48.2338
+        }
+      ]
+    },
+    "p2": {
+      "start": 49.0001,
+      "end": 50.7767,
+      "text": "Skip the intro, with one press.",
+      "scene": "skip",
+      "words": [
+        {
+          "w": "Skip",
+          "start": 49.0001,
+          "end": 49.2201
+        },
+        {
+          "w": "the",
+          "start": 49.2201,
+          "end": 49.3601
+        },
+        {
+          "w": "intro",
+          "start": 49.3601,
+          "end": 49.5801
+        },
+        {
+          "w": "with",
+          "start": 49.5801,
+          "end": 50.0201
+        },
+        {
+          "w": "one",
+          "start": 50.0201,
+          "end": 50.2001
+        },
+        {
+          "w": "press.",
+          "start": 50.2001,
+          "end": 50.4801
+        }
+      ]
+    },
+    "p3": {
+      "start": 51.3768,
+      "end": 53.9866,
+      "text": "When the credits roll, the next episode is ready.",
+      "scene": "credits",
+      "words": [
+        {
+          "w": "When",
+          "start": 51.3768,
+          "end": 51.4768
+        },
+        {
+          "w": "the",
+          "start": 51.4768,
+          "end": 51.5568
+        },
+        {
+          "w": "credits",
+          "start": 51.5568,
+          "end": 51.7568
+        },
+        {
+          "w": "roll,",
+          "start": 51.7568,
+          "end": 52.1168
+        },
+        {
+          "w": "the",
+          "start": 52.5568,
+          "end": 52.6367
+        },
+        {
+          "w": "next",
+          "start": 52.6367,
+          "end": 52.7568
+        },
+        {
+          "w": "episode",
+          "start": 52.7568,
+          "end": 53.2767
+        },
+        {
+          "w": "is",
+          "start": 53.2767,
+          "end": 53.4967
+        },
+        {
+          "w": "ready.",
+          "start": 53.4967,
+          "end": 53.7168
+        }
+      ]
+    },
+    "p4": {
+      "start": 54.3366,
+      "end": 57.6095,
+      "text": "Unless there's a scene after the credits. Then it lets you know.",
+      "scene": "credits",
+      "words": [
+        {
+          "w": "Unless",
+          "start": 54.3366,
+          "end": 54.5366
+        },
+        {
+          "w": "there's",
+          "start": 54.5366,
+          "end": 54.9166
+        },
+        {
+          "w": "a",
+          "start": 54.9166,
+          "end": 54.9766
+        },
+        {
+          "w": "scene",
+          "start": 54.9766,
+          "end": 55.2366
+        },
+        {
+          "w": "after",
+          "start": 55.2366,
+          "end": 55.5766
+        },
+        {
+          "w": "the",
+          "start": 55.5766,
+          "end": 55.7366
+        },
+        {
+          "w": "credits,",
+          "start": 55.7366,
+          "end": 55.9966
+        },
+        {
+          "w": "then",
+          "start": 56.6366,
+          "end": 56.7366
+        },
+        {
+          "w": "it",
+          "start": 56.7366,
+          "end": 56.8766
+        },
+        {
+          "w": "lets",
+          "start": 56.8766,
+          "end": 57.0566
+        },
+        {
+          "w": "you",
+          "start": 57.0566,
+          "end": 57.2366
+        },
+        {
+          "w": "know.",
+          "start": 57.2366,
+          "end": 57.4366
+        }
+      ]
+    },
+    "f1": {
+      "start": 58.3595,
+      "end": 59.4829,
+      "text": "Search with your voice.",
+      "scene": "voice",
+      "words": [
+        {
+          "w": "Search",
+          "start": 58.3595,
+          "end": 58.5795
+        },
+        {
+          "w": "with",
+          "start": 58.5795,
+          "end": 58.8195
+        },
+        {
+          "w": "your",
+          "start": 58.8195,
+          "end": 58.9395
+        },
+        {
+          "w": "voice.",
+          "start": 58.9395,
+          "end": 59.1995
+        }
+      ]
+    },
+    "f2": {
+      "start": 60.0829,
+      "end": 64.0999,
+      "text": "Subtitles, your way. Fix the timing. Choose the size and colour.",
+      "scene": "subtitles",
+      "words": [
+        {
+          "w": "Subtitles",
+          "start": 60.0829,
+          "end": 60.7029
+        },
+        {
+          "w": "your",
+          "start": 60.7029,
+          "end": 60.9029
+        },
+        {
+          "w": "way.",
+          "start": 60.9029,
+          "end": 61.1229
+        },
+        {
+          "w": "Fix",
+          "start": 61.7629,
+          "end": 61.7629
+        },
+        {
+          "w": "the",
+          "start": 61.7629,
+          "end": 61.9029
+        },
+        {
+          "w": "timing.",
+          "start": 61.9029,
+          "end": 62.2029
+        },
+        {
+          "w": "Choose",
+          "start": 62.7629,
+          "end": 62.8029
+        },
+        {
+          "w": "the",
+          "start": 62.8029,
+          "end": 63.0429
+        },
+        {
+          "w": "size",
+          "start": 63.0429,
+          "end": 63.4029
+        },
+        {
+          "w": "and",
+          "start": 63.4029,
+          "end": 63.6229
+        },
+        {
+          "w": "color.",
+          "start": 63.6229,
+          "end": 63.9429
+        }
+      ]
+    },
+    "v1": {
+      "start": 64.9499,
+      "end": 66.4042,
+      "text": "And everything stays at home.",
+      "scene": "home",
+      "words": [
+        {
+          "w": "And",
+          "start": 64.9499,
+          "end": 65.0499
+        },
+        {
+          "w": "everything",
+          "start": 65.0499,
+          "end": 65.3699
+        },
+        {
+          "w": "stays",
+          "start": 65.3699,
+          "end": 65.7699
+        },
+        {
+          "w": "at",
+          "start": 65.7699,
+          "end": 65.9899
+        },
+        {
+          "w": "home.",
+          "start": 65.9899,
+          "end": 66.2099
+        }
+      ]
+    },
+    "v2": {
+      "start": 66.8042,
+      "end": 68.8626,
+      "text": "Your videos never leave your computer.",
+      "scene": "home",
+      "words": [
+        {
+          "w": "Your",
+          "start": 66.8042,
+          "end": 66.9242
+        },
+        {
+          "w": "videos",
+          "start": 66.9242,
+          "end": 67.2242
+        },
+        {
+          "w": "never",
+          "start": 67.2242,
+          "end": 67.7642
+        },
+        {
+          "w": "leave",
+          "start": 67.7642,
+          "end": 68.0842
+        },
+        {
+          "w": "your",
+          "start": 68.0842,
+          "end": 68.2442
+        },
+        {
+          "w": "computer.",
+          "start": 68.2442,
+          "end": 68.5442
+        }
+      ]
+    },
+    "v3": {
+      "start": 69.2126,
+      "end": 70.9586,
+      "text": "No accounts. No tracking.",
+      "scene": "home",
+      "words": [
+        {
+          "w": "No",
+          "start": 69.2126,
+          "end": 69.4126
+        },
+        {
+          "w": "accounts,",
+          "start": 69.4126,
+          "end": 69.8126
+        },
+        {
+          "w": "no",
+          "start": 70.1926,
+          "end": 70.2926
+        },
+        {
+          "w": "tracking.",
+          "start": 70.2926,
+          "end": 70.6526
+        }
+      ]
+    },
+    "c1": {
+      "start": 71.9586,
+      "end": 73.1468,
+      "text": "MyTvFlix.",
+      "scene": "cta",
+      "words": [
+        {
+          "w": "My",
+          "start": 71.9586,
+          "end": 72.0986
+        },
+        {
+          "w": "TV",
+          "start": 72.0986,
+          "end": 72.3786
+        },
+        {
+          "w": "flicks.",
+          "start": 72.3786,
+          "end": 72.8586
+        }
+      ]
+    },
+    "c2": {
+      "start": 73.6468,
+      "end": 76.7736,
+      "text": "Free, and open source. Your movies, on your TV.",
+      "scene": "cta",
+      "words": [
+        {
+          "w": "Free",
+          "start": 73.6468,
+          "end": 73.8068
+        },
+        {
+          "w": "and",
+          "start": 73.8068,
+          "end": 74.1268
+        },
+        {
+          "w": "open",
+          "start": 74.1268,
+          "end": 74.3068
+        },
+        {
+          "w": "source.",
+          "start": 74.3068,
+          "end": 74.7468
+        },
+        {
+          "w": "Your",
+          "start": 75.4068,
+          "end": 75.4268
+        },
+        {
+          "w": "move",
+          "start": 75.4268,
+          "end": 75.6068
+        },
+        {
+          "w": "is",
+          "start": 75.6068,
+          "end": 75.8268
+        },
+        {
+          "w": "on",
+          "start": 75.8268,
+          "end": 76.0668
+        },
+        {
+          "w": "your",
+          "start": 76.0668,
+          "end": 76.1668
+        },
+        {
+          "w": "TV.",
+          "start": 76.1668,
+          "end": 76.4268
+        }
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "start": 0.0,
+      "end": 13.739
+    },
+    {
+      "id": "reveal",
+      "start": 13.739,
+      "end": 20.4755
+    },
+    {
+      "id": "setup",
+      "start": 20.4755,
+      "end": 24.7845
+    },
+    {
+      "id": "folders",
+      "start": 24.7845,
+      "end": 27.7124
+    },
+    {
+      "id": "names",
+      "start": 27.7124,
+      "end": 32.3463
+    },
+    {
+      "id": "tv",
+      "start": 32.3463,
+      "end": 37.1251
+    },
+    {
+      "id": "library",
+      "start": 37.1251,
+      "end": 44.7138
+    },
+    {
+      "id": "resume",
+      "start": 44.7138,
+      "end": 48.6001
+    },
+    {
+      "id": "skip",
+      "start": 48.6001,
+      "end": 50.9768
+    },
+    {
+      "id": "credits",
+      "start": 50.9768,
+      "end": 57.9595
+    },
+    {
+      "id": "voice",
+      "start": 57.9595,
+      "end": 59.6829
+    },
+    {
+      "id": "subtitles",
+      "start": 59.6829,
+      "end": 64.5499
+    },
+    {
+      "id": "home",
+      "start": 64.5499,
+      "end": 71.5586
+    },
+    {
+      "id": "cta",
+      "start": 71.5586,
+      "end": 80.9736
+    }
+  ],
+  "events": {
+    "drop": 14.079,
+    "finale": 71.8986,
+    "pendrive": 8.566,
+    "cable": 10.1494,
+    "fail": 12.0826,
+    "collapse": 12.939,
+    "wifi": 18.7614,
+    "enter1": 22.4105,
+    "enter2": 23.7087,
+    "serverReady": 24.1587,
+    "folderMovies": 25.6845,
+    "folderSeries": 26.4045,
+    "nameMorph": 30.6524,
+    "tvOn": 32.8963,
+    "found": 34.8463,
+    "connected": 36.8251,
+    "posters": 40.7252,
+    "descriptions": 41.6658,
+    "seasons": 42.7008,
+    "resume": 45.5538,
+    "otherTv": 47.1738,
+    "skipPress": 50.4767,
+    "creditsRoll": 51.5568,
+    "nextReady": 52.6367,
+    "postCredits": 54.9166,
+    "letsKnow": 54.5366,
+    "micOn": 58.4595,
+    "voiceHeard": 59.5329,
+    "subTiming": 61.7629,
+    "subSize": 63.0429,
+    "subColour": 63.6229,
+    "homeGlow": 64.9499,
+    "neverLeave": 66.8042,
+    "noAccounts": 69.2126,
+    "noTracking": 70.1926,
+    "openSource": 73.6468,
+    "yourTv": 75.4068
+  },
+  "typing": {
+    "cmd1": {
+      "text": "npm install -g mytvflix",
+      "keys": [
+        21.0255,
+        21.0773,
+        21.1381,
+        21.195,
+        21.2565,
+        21.2974,
+        21.3575,
+        21.3886,
+        21.447,
+        21.5045,
+        21.551,
+        21.5921,
+        21.6565,
+        21.6959,
+        21.7417,
+        21.8181,
+        21.8675,
+        21.9317,
+        21.9891,
+        22.0407,
+        22.1047,
+        22.1428,
+        22.1791
+      ]
+    },
+    "cmd2": {
+      "text": "mytvflix",
+      "keys": [
+        23.1605,
+        23.1929,
+        23.225,
+        23.2731,
+        23.3196,
+        23.3811,
+        23.4331,
+        23.4812
+      ]
+    }
+  }
+}

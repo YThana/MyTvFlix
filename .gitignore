@@ -1,6 +1,10 @@
 node_modules/
 dist/
 .DS_Store
+video/public/soundtrack.wav
+video/public/product-mix.wav
+video/public/vo/
+video/.cache/
 
 # TV App (Android / Gradle): local SDK path, caches and build outputs
 local.properties

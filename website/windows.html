@@ -22,33 +22,52 @@
   </nav>
 </div></header>
 
-<main>
+<main data-active-mode="installer">
   <p class="eyebrow">Setup · Windows 10 and 11</p>
   <h1>Set up MyTvFlix on Windows</h1>
-  <p class="lead">The Server runs on the Windows computer that has your videos. The installer has everything it needs: no Node.js, no administrator rights. Then you <a href="tv-app.html">install the TV App</a>.</p>
+  <p class="lead">The Server runs on the Windows computer that has your videos. Use the one-click installer (no Node.js needed), or install with npm in PowerShell. Then you <a href="tv-app.html">install the TV App</a>.</p>
 
-  <ol class="journey" aria-label="Setup, in 3 parts">
-    <li><span class="here" aria-current="step"><b>1</b><span>Start the Server on this PC<small>this page</small></span></span></li>
-    <li><a href="tv-app.html"><b>2</b><span>Install the TV App<small>about 5 minutes</small></span></a></li>
-    <li><a href="watching.html"><b>3</b><span>Watch<small>on the TV</small></span></a></li>
-  </ol>
+  <aside class="side-info" aria-label="Setup overview">
+    <div class="mode-switch" role="tablist" aria-label="How to install on Windows">
+      <button type="button" role="tab" aria-selected="true" data-mode="installer">Installer</button>
+      <button type="button" role="tab" aria-selected="false" data-mode="npm">npm (CLI)</button>
+    </div>
 
-  <h2 class="compact">What you need</h2>
-  <ul class="needs"><li><span>A Windows 10 or 11 computer (64-bit) with your videos</span></li><li><span>Your Google TV, on the <strong>same Wi-Fi</strong></span></li><li><span>No Node.js and no administrator rights</span></li></ul>
+    <div class="side-drawer">
+      <button type="button" class="side-drawer-toggle" aria-expanded="false">
+        <span><strong>Setup overview &amp; what you need</strong><small>Step 1 of 3 · Requirements &amp; notes</small></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="side-drawer-body">
+        <ol class="journey" aria-label="Setup, in 3 parts">
+          <li><span class="here" aria-current="step"><b>1</b><span>Start the Server on this PC<small>this page</small></span></span></li>
+          <li><a href="tv-app.html"><b>2</b><span>Install the TV App<small>about 5 minutes</small></span></a></li>
+          <li><a href="watching.html"><b>3</b><span>Watch<small>on the TV</small></span></a></li>
+        </ol>
 
-  <div class="note plain"><p><strong>Already have Node.js?</strong> You can install with <a href="#npm">npm instead</a> to get the <code>mytvflix</code> command in PowerShell too.</p></div>
+        <h2 class="compact">What you need</h2>
+        <ul class="needs">
+          <li><span>A Windows 10 or 11 computer (64-bit) with your videos</span></li>
+          <li><span>Your Google TV, on the <strong>same Wi-Fi</strong></span></li>
+          <li data-only="installer"><span>No Node.js and no administrator rights</span></li>
+          <li data-only="npm"><span><strong>Node.js 22.13</strong> or newer, in PowerShell</span></li>
+        </ul>
 
-  <div class="note"><p><strong>The Windows installer is new.</strong> If anything goes differently from these steps, please <a href="https://github.com/YThana/MyTvFlix/issues">open an issue</a> and say what you saw.</p></div>
+        <div class="note" data-only="installer"><p><strong>The Windows installer is new.</strong> If anything goes differently from these steps, please <a href="https://github.com/YThana/MyTvFlix/issues">open an issue</a> and say what you saw.</p></div>
+        <div class="note plain" data-only="npm"><p><strong>Pick one method:</strong> the installer and npm share <code>%APPDATA%\MyTvFlix</code> and the sign-in entry. If both are installed, <code>mytvflix doctor</code> tells you how to keep one.</p></div>
+      </div>
+    </div>
+  </aside>
 
   <ol class="steps">
-    <li>
+    <li data-only="installer">
       <h3>Download the installer</h3>
-      <p>Open the <a href="https://github.com/YThana/MyTvFlix/releases/latest"><strong>latest release</strong></a> and, under <strong>Assets</strong>, download <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> (for example <code>MyTvFlix-Setup-0.1.0.exe</code>).</p>
+      <p>Open the <a href="https://github.com/YThana/MyTvFlix/releases/latest"><strong>latest release</strong></a> and, under <strong>Assets</strong>, download <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> (for example <code>MyTvFlix-Setup-0.3.0.exe</code>).</p>
       <p class="muted">It is for 64-bit Windows 10 and 11, which almost every computer has.</p>
       <p class="check"><span><b>Done when</b> you have <code>MyTvFlix-Setup-&lt;version&gt;.exe</code>, usually in your <strong>Downloads</strong> folder.</span></p>
     </li>
 
-    <li>
+    <li data-only="installer">
       <h3>Run it</h3>
       <p>Open the downloaded file.</p>
       <ul>
@@ -60,9 +79,28 @@
       <p class="check"><span><b>Done when</b> the settings page opens in your browser.</span></p>
     </li>
 
+    <li id="npm" data-only="npm">
+      <h3>Install Node.js</h3>
+      <p>The Server runs on <strong>Node.js 22.13 or newer</strong>. Download the <strong>LTS</strong> installer from <a href="https://nodejs.org">nodejs.org</a>, or in PowerShell run:</p>
+      <div class="code"><pre><code>winget install OpenJS.NodeJS.LTS</code></pre></div>
+      <p>Open a new PowerShell window and check the version:</p>
+      <div class="code"><pre><code>node --version</code></pre></div>
+      <p class="check"><span><b>Done when</b> <code>node --version</code> prints <code>v22.13.0</code> or higher.</span></p>
+    </li>
+
+    <li data-only="npm">
+      <h3>Install and start the Server</h3>
+      <p>In PowerShell, install the <code>mytvflix</code> command once:</p>
+      <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix</code></pre></div>
+      <p>Then start the Server:</p>
+      <div class="code"><pre><code>mytvflix</code></pre></div>
+      <p class="muted"><code>--allow-scripts=ffmpeg-static</code> lets npm download Windows <code>ffmpeg.exe</code>, which the Server uses to read your videos and take pictures from them. It never converts anything.</p>
+      <p class="check"><span><b>Done when</b> PowerShell says <em>MyTvFlix Server is running.</em></span></p>
+    </li>
+
     <li>
       <h3>Allow it on your home network</h3>
-      <p>The first time the Server starts, <strong>Windows Firewall</strong> asks whether MyTvFlix may use the network. Tick <strong>Private networks</strong> and select <strong>Allow</strong>.</p>
+      <p>The first time the Server starts, <strong>Windows Firewall</strong> asks whether MyTvFlix <span data-only="npm">(Node.js) </span>may use the network. Tick <strong>Private networks</strong> and select <strong>Allow</strong>.</p>
       <figure class="illustration"><img src="assets/illustrations/win-firewall.svg" alt="Windows Firewall asks about MyTvFlix: tick Private networks, then select Allow." width="720" loading="lazy"></figure>
       <p>Then make sure your Wi-Fi is a <strong>Private</strong> network, or the TV can't reach the computer:</p>
       <ul>
@@ -76,7 +114,8 @@
       <h3>Find the MyTvFlix icon</h3>
       <p>The Server runs quietly as an <strong>icon by the clock</strong> (it may be under the <strong>^</strong> arrow). Click it to open the settings page; right-click it for <strong>Open settings</strong> and <strong>Quit</strong>.</p>
       <figure class="illustration"><img src="assets/illustrations/win-tray.svg" alt="The MyTvFlix icon by the clock, under the up arrow on the taskbar. Click it for the settings page; right-click for Open settings and Quit." width="720" loading="lazy"></figure>
-      <p>You can also open <strong>MyTvFlix</strong> from the Start menu: it starts the Server if it isn't running and opens the settings page, <a href="http://localhost:8800">http://localhost:8800</a>. That page only opens on this computer.</p>
+      <p data-only="installer">You can also open <strong>MyTvFlix</strong> from the Start menu: it starts the Server if it isn't running and opens the settings page, <a href="http://localhost:8800">http://localhost:8800</a>. That page only opens on this computer.</p>
+      <p data-only="npm">You can also open the settings page at <a href="http://localhost:8800">http://localhost:8800</a> (or run <code>mytvflix open</code>), and control the Server from PowerShell with <code>mytvflix status</code>, <code>mytvflix stop</code> and <code>mytvflix doctor</code> (see <a href="commands.html">Commands</a>).</p>
       <p class="check"><span><b>Done when</b> you can see the MyTvFlix icon by the clock.</span></p>
     </li>
 
@@ -111,6 +150,14 @@
       <p class="check"><span><b>Done when</b> <strong>Library status</strong> says <em>Up to date</em> and counts your Movies and Series.</span></p>
     </li>
 
+    <li data-only="npm">
+      <h3>Start it at sign-in <span class="tag">Recommended</span></h3>
+      <p>So the TV always finds the Server, tick <strong>Start MyTvFlix when I log in</strong> on the settings page, or run in PowerShell:</p>
+      <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
+      <p>The Server then starts quietly in the background at every sign-in with no console window. You can close PowerShell.</p>
+      <p class="check"><span><b>Done when</b> <strong>Start MyTvFlix when I log in</strong> is ticked (or <code>mytvflix autostart status</code> says it is on).</span></p>
+    </li>
+
     <li id="awake">
       <h3>Keep a laptop awake <span class="tag">Laptops</span></h3>
       <p>While the TV plays, the Server stops Windows sleeping by itself. It can't stop a laptop sleeping when its <strong>lid is closed</strong>. To keep a plugged-in laptop closed by the TV:</p>
@@ -122,32 +169,26 @@
 
     <li>
       <h3>Install the TV App</h3>
-      <p>The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi. Use the settings page's <strong>Install the TV App</strong> section (or <code>mytvflix tv install</code> if you installed with npm).</p>
+      <p data-only="installer">The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi. Use the settings page's <strong>Install the TV App</strong> section.</p>
+      <p data-only="npm">The Server is ready. Now put the TV App on the TV, from this computer, over the Wi-Fi — from the settings page's <strong>Install the TV App</strong> section, or with <code>mytvflix tv install</code>.</p>
       <p><a class="button" href="tv-app.html">Install the TV App →</a></p>
     </li>
   </ol>
 
-  <h2 id="npm">Or with npm</h2>
-  <p>If you already have <strong>Node.js 22.13 or newer</strong> (check with <code>node --version</code> in PowerShell), you can install MyTvFlix with npm instead of the installer. You get the same tray icon and settings page, plus every <a href="commands.html"><code>mytvflix</code> command</a> in PowerShell (<code>status</code>, <code>stop</code>, <code>open</code>, <code>autostart</code>, <code>doctor</code>, <code>tv install</code> and <code>update</code>).</p>
-  <div class="code"><pre><code>npm install -g --allow-scripts=ffmpeg-static mytvflix
-mytvflix</code></pre></div>
-  <p class="muted"><code>--allow-scripts=ffmpeg-static</code> lets npm download Windows <code>ffmpeg.exe</code>, which the Server uses to read your videos and take pictures from them. It never converts anything.</p>
-  <p>When Windows Firewall asks, allow <strong>Private networks</strong> (and set your Wi-Fi to <strong>Private</strong>, as in step 3 above). Then open <a href="http://localhost:8800">http://localhost:8800</a> (or run <code>mytvflix open</code>) to add your Media Folders and TMDB key.</p>
-  <p>To start the Server quietly at every sign-in with no console window, run:</p>
-  <div class="code"><pre><code>mytvflix autostart on</code></pre></div>
-  <p class="muted">Use either the installer or npm, not both: they share the same data folder (<code>%APPDATA%\MyTvFlix</code>) and sign-in entry. If both are installed, <code>mytvflix doctor</code> tells you how to keep one.</p>
-
   <h2 id="update">Updating</h2>
-  <p>When a newer MyTvFlix is out, the settings page shows it at the top (and with the installer, the MyTvFlix icon by the clock says so too).</p>
-  <ul>
-    <li><strong>With the installer:</strong> select <strong>Update now</strong> on the settings page, or <strong>Update to MyTvFlix &lt;version&gt;</strong> on the icon. MyTvFlix downloads the new installer, checks it and runs it: the Server stops for a minute, updates, keeps your settings and Library, and starts again.</li>
-    <li><strong>With npm:</strong> run <code>mytvflix update</code> in PowerShell. It installs the new version and restarts the Server, keeping your settings, Library and start at login.</li>
-  </ul>
-  <p class="muted">Your installer copy is older than the Update button? Download the newer <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/YThana/MyTvFlix/releases/latest">latest release</a> and run it once.</p>
-  <p>Then open MyTvFlix on each TV and select <strong>Update</strong> on its Home screen (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
+  <div data-only="installer">
+    <p>When a newer MyTvFlix is out, the MyTvFlix icon by the clock says so, and the settings page shows it at the top. Select <strong>Update now</strong> on the settings page, or <strong>Update to MyTvFlix &lt;version&gt;</strong> on the icon. MyTvFlix downloads the new installer, checks it and runs it: the Server stops for a minute, updates, keeps your settings and Library, and starts again.</p>
+    <p class="muted">Your installer copy is older than the Update button? Download the newer <code>MyTvFlix-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/YThana/MyTvFlix/releases/latest">latest release</a> and run it once.</p>
+  </div>
+  <div data-only="npm">
+    <p>When a newer MyTvFlix is out, the settings page shows it at the top, and so do <code>mytvflix status</code> and <code>mytvflix doctor</code>. Run one command in PowerShell to update and restart the Server, keeping your settings, Library and start at sign-in:</p>
+    <div class="code"><pre><code>mytvflix update</code></pre></div>
+  </div>
+  <p>Then open MyTvFlix on each TV and select <strong>Update</strong> on its Home screen, or open <strong>Settings → Check for updates</strong> (see <a href="tv-app.html#update">Updating the TV App</a>).</p>
 
   <h2>Uninstalling</h2>
-  <p><strong>With the installer:</strong> Settings → Apps → Installed apps → <strong>MyTvFlix Server</strong> → Uninstall. <strong>With npm:</strong> run <code>mytvflix autostart off</code>, <code>mytvflix stop</code> and <code>npm uninstall -g mytvflix</code>. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
+  <p data-only="installer">Settings → Apps → Installed apps → <strong>MyTvFlix Server</strong> → Uninstall. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
+  <p data-only="npm">In PowerShell, run <code>mytvflix autostart off</code>, <code>mytvflix stop</code> and <code>npm uninstall -g mytvflix</code>. Your settings, Library and pictures stay in <code>%APPDATA%\MyTvFlix</code>: delete that folder too to remove everything. Your videos are never changed or moved.</p>
 </main>
 
 <footer><div class="inner">

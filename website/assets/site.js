@@ -83,29 +83,93 @@ addEventListener("scroll", onScroll, { passive: true });
 addEventListener("resize", onScroll);
 onScroll();
 
-// Nav: a pill that slides to the page you point at, and back to the current page.
+// Setup overview drawer on mobile/tablet: collapsed by default so step 1 starts near the top.
+for (const drawer of document.querySelectorAll(".side-drawer")) {
+  const toggle = drawer.querySelector(".side-drawer-toggle");
+  if (!toggle) continue;
+  toggle.addEventListener("click", () => {
+    const open = drawer.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+    onScroll();
+  });
+}
+
+// "On this page" (.toc) drawer on mobile/tablet: collapsed by default, closes after picking a section.
+for (const toc of document.querySelectorAll(".toc")) {
+  const label = toc.querySelector(":scope > p")?.textContent?.trim() || "On this page";
+  const count = toc.querySelectorAll("a").length;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "toc-toggle";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.innerHTML = `<strong>${label} (${count})</strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+  toggle.addEventListener("click", () => {
+    const open = toc.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+  for (const link of toc.querySelectorAll("a")) {
+    link.addEventListener("click", () => {
+      toc.classList.remove("open");
+      toggle.setAttribute("aria-expanded", "false");
+    });
+  }
+  toc.prepend(toggle);
+}
+
+// Mode toggle (e.g. Windows Installer vs npm): switches visible steps/notes and honours #npm.
+const modeSwitch = document.querySelector(".mode-switch");
+const modeHost = modeSwitch?.closest("main");
+if (modeSwitch && modeHost) {
+  const buttons = [...modeSwitch.querySelectorAll("button[data-mode]")];
+  const setMode = (mode, updateHash = false) => {
+    if (!buttons.some((b) => b.dataset.mode === mode)) return;
+    modeHost.dataset.activeMode = mode;
+    for (const b of buttons) b.setAttribute("aria-selected", String(b.dataset.mode === mode));
+    // Ensure newly revealed items are immediately visible even if they weren't observed yet.
+    for (const el of modeHost.querySelectorAll(`[data-only="${mode}"], [data-only="${mode}"] .reveal`)) {
+      el.classList.remove("reveal", "in");
+    }
+    if (updateHash) history.replaceState(null, "", mode === "npm" ? "#npm" : location.pathname + location.search);
+    onScroll();
+  };
+  for (const b of buttons) b.addEventListener("click", () => setMode(b.dataset.mode, true));
+  const syncHash = () => {
+    if (location.hash === "#npm") setMode("npm");
+    else if (location.hash === "#installer") setMode("installer");
+  };
+  syncHash();
+  addEventListener("hashchange", syncHash);
+}
+
+// Nav: active page stays anchored; a subtle hover highlight glides between other links.
 const nav = document.querySelector(".nav");
 if (nav) {
-  const pill = document.createElement("span");
-  pill.className = "nav-pill";
-  pill.setAttribute("aria-hidden", "true");
-  nav.prepend(pill);
   const current = nav.querySelector('[aria-current="page"]');
-  const moveTo = (link, instant) => {
-    if (!link) { pill.style.width = "0"; return; }
-    if (instant) pill.style.transition = "none";
-    pill.style.width = `${link.offsetWidth}px`;
-    pill.style.transform = `translateX(${link.offsetLeft}px)`;
-    for (const a of nav.querySelectorAll("a")) a.classList.toggle("pill-on", a === link);
-    if (instant) { pill.offsetWidth; pill.style.transition = ""; }
-  };
-  nav.classList.add("has-pill");
-  moveTo(current, true);
   if (finePointer) {
-    for (const a of nav.querySelectorAll("a")) a.addEventListener("pointerenter", () => moveTo(a));
-    nav.addEventListener("pointerleave", () => moveTo(current));
+    const hover = document.createElement("span");
+    hover.className = "nav-hover";
+    hover.setAttribute("aria-hidden", "true");
+    nav.prepend(hover);
+    let visible = false;
+    const moveHover = (link) => {
+      if (!link || link === current) {
+        hover.classList.remove("show");
+        visible = false;
+        return;
+      }
+      if (!visible) hover.style.transition = "none";
+      hover.style.width = `${link.offsetWidth}px`;
+      hover.style.transform = `translateX(${link.offsetLeft}px)`;
+      if (!visible) {
+        hover.offsetWidth;
+        hover.style.transition = "";
+        visible = true;
+      }
+      hover.classList.add("show");
+    };
+    for (const a of nav.querySelectorAll("a")) a.addEventListener("pointerenter", () => moveHover(a));
+    nav.addEventListener("pointerleave", () => moveHover(null));
   }
-  addEventListener("resize", () => moveTo(current, true));
   // On a phone the nav scrolls sideways: keep the current page in view.
   if (current && nav.scrollWidth > nav.clientWidth) {
     nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
@@ -140,7 +204,8 @@ if (!reduceMotion && "IntersectionObserver" in window) {
     if (group.matches(".grid, .bento, .flow, .shots, .hero")) {
       el.style.setProperty("--i", [...group.children].indexOf(el));
     }
-    // Things already on screen when the page opens appear at once (no flash of hidden content).
+    // Things already on screen when the page opens (or hidden inside another mode) appear at once.
+    if (el.closest("[data-only]")) continue;
     if (el.getBoundingClientRect().top < innerHeight * 0.92 && !el.closest(".hero")) continue;
     el.classList.add("reveal");
     seen.observe(el);
@@ -180,6 +245,20 @@ if (tilt && finePointer && !reduceMotion) {
   area.addEventListener("pointerleave", () => {
     for (const name of ["--rx", "--ry", "--gx", "--gy"]) tilt.style.removeProperty(name);
   });
+}
+
+// Promo film play overlay: starts with sound, hides once playing, returns when ended.
+const promoVideo = document.getElementById("promo-video");
+const promoPlay = document.querySelector(".promo-play");
+if (promoVideo && promoPlay) {
+  const sync = () => promoPlay.classList.toggle("hidden", !promoVideo.paused);
+  promoPlay.addEventListener("click", () => {
+    promoVideo.muted = false;
+    promoVideo.play().catch(() => {});
+  });
+  promoVideo.addEventListener("play", sync);
+  promoVideo.addEventListener("pause", sync);
+  promoVideo.addEventListener("ended", sync);
 }
 
 // Screenshots: select one to see it full size.
