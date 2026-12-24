@@ -67,6 +67,10 @@ _Avoid_: stinger, tag, epilogue, mid-credits
 The online catalogue entry a Title is linked to, which supplies its Artwork and details; it can be wrong.
 _Avoid_: lookup, metadata
 
+**Original language**:
+The language a Movie or Series was made in, as opposed to the languages it is dubbed into. It tells same-named Titles apart when choosing a Match.
+_Avoid_: audio language (that of a Version's audio track), dub
+
 **Artwork**:
 The pictures shown for a Title or Episode: poster, background image and episode thumbnail.
 _Avoid_: images, thumbnail (on its own), cover

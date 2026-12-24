@@ -142,6 +142,7 @@ CREATE INDEX IF NOT EXISTS episodes_series ON episodes(series_id, season, episod
 
 -- Matches: what the online catalogue said, kept so that browsing (and the next
 -- start) never needs the internet. A lookup with no catalogue_id found no Match.
+-- name_identity is the Title's name identity, plus "|" and the languages looked for, if any.
 CREATE TABLE IF NOT EXISTS match_lookups (
   name_identity TEXT PRIMARY KEY,
   catalogue_id  TEXT,
@@ -270,6 +271,14 @@ const TITLES_WITH_ADDED = `
          (SELECT MAX(v.modified_at) FROM versions v LEFT JOIN episodes e ON e.id = v.episode_id
           WHERE v.movie_id = t.id OR e.series_id = t.id) AS newest_file
   FROM titles t`;
+
+/**
+ * Whether the catalogue was asked about the unmatched Title `t`, with any languages, and had no
+ * Match. ("}" is the character after "|", so the range is every key that starts with "<identity>|".)
+ */
+const HAD_NO_MATCH = `EXISTS (
+  SELECT 1 FROM match_lookups l WHERE l.catalogue_id IS NULL
+    AND (l.name_identity = t.identity OR (l.name_identity > t.identity || '|' AND l.name_identity < t.identity || '}')))`;
 
 export class LibraryStore {
   private readonly db: DatabaseSync;
@@ -494,8 +503,7 @@ export class LibraryStore {
         `SELECT v.absolute_path AS path, t.title AS title FROM versions v
          LEFT JOIN episodes e ON e.id = v.episode_id
          JOIN titles t ON t.id = COALESCE(v.movie_id, e.series_id)
-         JOIN match_lookups l ON l.name_identity = t.identity AND l.catalogue_id IS NULL
-         WHERE t.catalogue_id IS NULL ORDER BY v.absolute_path`,
+         WHERE t.catalogue_id IS NULL AND ${HAD_NO_MATCH} ORDER BY v.absolute_path`,
       )
       .all() as { path: string; title: string }[];
   }
@@ -503,10 +511,7 @@ export class LibraryStore {
   /** How many Titles the catalogue was asked about and had no Match for. */
   titlesWithoutMatch(): number {
     const row = this.db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM titles t JOIN match_lookups l ON l.name_identity = t.identity
-         WHERE t.catalogue_id IS NULL AND l.catalogue_id IS NULL`,
-      )
+      .prepare(`SELECT COUNT(*) AS count FROM titles t WHERE t.catalogue_id IS NULL AND ${HAD_NO_MATCH}`)
       .get() as { count: number };
     return row.count;
   }
@@ -717,16 +722,16 @@ export class LibraryStore {
 
   // ---- Matches ----
 
-  /** The last catalogue lookup for a Title's name identity: its catalogue id (null: no Match) and when it was made. */
-  lookup(nameIdentity: string): { catalogueId: string | null; checkedAt: number } | undefined {
+  /** The last catalogue lookup under a key (see lookupKeyOf): its catalogue id (null: no Match) and when it was made. */
+  lookup(lookupKey: string): { catalogueId: string | null; checkedAt: number } | undefined {
     const row = this.db
       .prepare("SELECT catalogue_id AS catalogueId, checked_at AS checkedAt FROM match_lookups WHERE name_identity = ?")
-      .get(nameIdentity);
+      .get(lookupKey);
     return row as { catalogueId: string | null; checkedAt: number } | undefined;
   }
 
   /** Saves what a catalogue lookup found: the Match, or (undefined) that there is none. */
-  saveLookup(nameIdentity: string, kind: TitleKind, match: TitleMatch | undefined, now = Date.now()): void {
+  saveLookup(lookupKey: string, kind: TitleKind, match: TitleMatch | undefined, now = Date.now()): void {
     this.transaction(() => {
       if (match) {
         this.db
@@ -742,7 +747,7 @@ export class LibraryStore {
       }
       this.db
         .prepare("INSERT OR REPLACE INTO match_lookups (name_identity, catalogue_id, checked_at) VALUES (?, ?, ?)")
-        .run(nameIdentity, match?.catalogueId ?? null, now);
+        .run(lookupKey, match?.catalogueId ?? null, now);
     });
   }
 

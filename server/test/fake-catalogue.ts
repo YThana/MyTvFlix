@@ -1,11 +1,14 @@
 // In-memory fake of the Catalogue port with canned Matches, so seam-1 tests never
 // touch the network. Titles are found by any of their known names (compared
-// case- and punctuation-insensitively) and, when the entry has one, the year.
+// case- and punctuation-insensitively) and, when the entry has one, the year; of
+// several, the first in one of the languages asked for, else the first.
 import type { Artwork, Catalogue, SeasonMatch, TitleMatch } from "../src/catalogue.js";
 
 export type FakeTitle = TitleMatch & {
   /** Names a file may be called by; the catalogue title is always one of them. */
   aliases?: string[];
+  /** The language it was made in (ISO 639-1), to choose between same-named Titles. */
+  originalLanguage?: string;
 };
 
 export class FakeCatalogue implements Catalogue {
@@ -37,12 +40,12 @@ export class FakeCatalogue implements Catalogue {
     return bytes;
   }
 
-  async findMovie(title: string, year: number | undefined): Promise<TitleMatch | undefined> {
-    return this.find(this.movies, title, year);
+  async findMovie(title: string, year: number | undefined, languages: string[]): Promise<TitleMatch | undefined> {
+    return this.find(this.movies, title, year, languages);
   }
 
-  async findSeries(title: string, year: number | undefined): Promise<TitleMatch | undefined> {
-    return this.find(this.series, title, year);
+  async findSeries(title: string, year: number | undefined, languages: string[]): Promise<TitleMatch | undefined> {
+    return this.find(this.series, title, year, languages);
   }
 
   async season(seriesCatalogueId: string, number: number): Promise<SeasonMatch | undefined> {
@@ -58,15 +61,16 @@ export class FakeCatalogue implements Catalogue {
     return artwork;
   }
 
-  private find(titles: FakeTitle[], name: string, year: number | undefined): TitleMatch | undefined {
+  private find(titles: FakeTitle[], name: string, year: number | undefined, languages: string[]): TitleMatch | undefined {
     this.failIfOffline();
-    const found = titles.find(
+    const fitting = titles.filter(
       (t) =>
         [t.title, ...(t.aliases ?? [])].some((n) => simplify(n) === simplify(name)) &&
         (year === undefined || t.year === null || t.year === year),
     );
+    const found = fitting.find((t) => t.originalLanguage && languages.includes(t.originalLanguage)) ?? fitting[0];
     if (!found) return undefined;
-    const { aliases: _, ...match } = found;
+    const { aliases: _, originalLanguage: __, ...match } = found;
     return match;
   }
 

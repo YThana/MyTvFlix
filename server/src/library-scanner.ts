@@ -2,13 +2,15 @@
 // Movie or Episode (File Name Parser + identity rule), probes each new or changed
 // video once, and saves the result in the Library Store. With a Matcher it then
 // links Titles to their Matches and fills in Artwork.
+import { basename } from "node:path";
 import { messageOf } from "./errors.js";
 import { findVersions, type Version } from "./media-folder.js";
-import { parseFileName } from "./file-name-parser.js";
-import { identityOf } from "./identity.js";
+import { namedLanguages, parseFileName } from "./file-name-parser.js";
+import { identityOf, nameIdentityOf } from "./identity.js";
+import { languageHints, settleHints } from "./language-hints.js";
 import type { LibraryStore, ScannedVersion } from "./library-store.js";
 import { mapLimit } from "./map-limit.js";
-import type { Matcher } from "./matcher.js";
+import type { Matcher, TitleGuess } from "./matcher.js";
 import { probeVideo, type ProbeResult } from "./probe.js";
 import { isStillBeingCopied } from "./still-copying.js";
 
@@ -37,7 +39,7 @@ export async function scanLibrary(
   onProgress?: (progress: ScanProgress) => void,
 ): Promise<ScanResult> {
   const unavailable: string[] = [];
-  let files: Version[] = [];
+  let files: (Version & { mediaFolder: string })[] = [];
   const seen = new Set<string>();
   for (const folder of mediaFolders) {
     let found: Version[];
@@ -51,7 +53,7 @@ export async function scanLibrary(
     for (const file of found) {
       if (seen.has(file.id)) continue;
       seen.add(file.id);
-      files.push(file);
+      files.push({ ...file, mediaFolder: folder });
     }
   }
   const known = store.knownProbes();
@@ -74,12 +76,12 @@ export async function scanLibrary(
     onProgress?.({ filesRead: ++filesRead, filesFound: files.length });
     return probe;
   });
-  const guesses = files.map((file) => parseFileName(file.path));
+  const titles = titleGuesses(files, probes);
 
   const scanned = (): ScannedVersion[] =>
     files.map((file, i) => {
-      const guess = guesses[i]!;
-      const match = matcher?.matchOf(guess);
+      const { guess } = titles[i]!;
+      const match = matcher?.matchOf(titles[i]!);
       const identity = identityOf(guess, match?.catalogueId);
       return {
         id: file.id,
@@ -104,7 +106,27 @@ export async function scanLibrary(
   // are hidden; Matches, Watch Progress and dates added are kept for when it can be read again.
   store.replaceAll(scanned());
   if (!matcher) return { unavailable, stillCopying };
-  if (await matcher.matchNew(guesses)) store.replaceAll(scanned());
+  if (await matcher.matchNew(titles)) store.replaceAll(scanned());
   await matcher.completeLibrary();
   return { unavailable, stillCopying };
+}
+
+/** What each file is a Version of, and the languages that Title was probably made in. */
+function titleGuesses(files: (Version & { mediaFolder: string })[], probes: (ProbeResult | undefined)[]): TitleGuess[] {
+  const titles = files.map((file, i) => ({
+    guess: parseFileName(file.path),
+    languages: languageHints(namedLanguages(`${basename(file.mediaFolder)}/${file.path}`), probes[i]),
+  }));
+  const sameName = new Map<string, TitleGuess[]>();
+  for (const title of titles) {
+    const { key } = nameIdentityOf(title.guess);
+    const group = sameName.get(key);
+    if (group) group.push(title);
+    else sameName.set(key, [title]);
+  }
+  for (const group of sameName.values()) {
+    const settled = settleHints(group.map((t) => t.languages));
+    group.forEach((title, i) => (title.languages = settled[i]!));
+  }
+  return titles;
 }

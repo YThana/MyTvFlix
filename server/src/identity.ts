@@ -51,12 +51,19 @@ export function titleKindOf(guess: FileNameGuess): "movie" | "series" {
   return guess.kind === "movie" ? "movie" : "series";
 }
 
-/**
- * The Title a parsed file's name points to, before any Match. Its key is also what
- * the Matcher remembers a catalogue lookup by.
- */
+/** The Title a parsed file's name points to, before any Match. */
 export function nameIdentityOf(guess: FileNameGuess): Identity {
   return guess.kind === "movie" ? movieIdentity(guess.title, guess.year) : seriesIdentity(guess.seriesTitle);
+}
+
+/**
+ * What the Matcher remembers a catalogue lookup by: the name, plus the languages looked for
+ * (e.g. "movie:black gold:2026|ta"), so same-named Titles in different languages each get
+ * their own Match. Names never contain "|" (see normaliseTitle).
+ */
+export function lookupKeyOf(guess: FileNameGuess, languages: string[]): string {
+  const { key } = nameIdentityOf(guess);
+  return languages.length > 0 ? `${key}|${languages.join("+")}` : key;
 }
 
 /**

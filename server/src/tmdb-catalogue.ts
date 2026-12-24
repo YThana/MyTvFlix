@@ -32,12 +32,12 @@ export class TmdbCatalogue implements Catalogue {
     this.fetch = options.fetch ?? fetch;
   }
 
-  async findMovie(title: string, year: number | undefined): Promise<TitleMatch | undefined> {
+  async findMovie(title: string, year: number | undefined, languages: string[]): Promise<TitleMatch | undefined> {
     const search = (y?: number) =>
       this.get<SearchResults<MovieResult>>("/search/movie", { query: title, year: y, include_adult: "false" });
     let { results } = await search(year);
     if (results.length === 0 && year !== undefined) ({ results } = await search());
-    const best = bestResult(results, title, year, (r) => [r.title, r.original_title], (r) => r.release_date);
+    const best = bestResult(results, title, year, languages, (r) => [r.title, r.original_title], (r) => r.release_date);
     if (!best) return undefined;
 
     const movie = await this.get<MovieDetails>(`/movie/${best.id}`);
@@ -54,12 +54,12 @@ export class TmdbCatalogue implements Catalogue {
     };
   }
 
-  async findSeries(title: string, year: number | undefined): Promise<TitleMatch | undefined> {
+  async findSeries(title: string, year: number | undefined, languages: string[]): Promise<TitleMatch | undefined> {
     const search = (y?: number) =>
       this.get<SearchResults<TvResult>>("/search/tv", { query: title, first_air_date_year: y, include_adult: "false" });
     let { results } = await search(year);
     if (results.length === 0 && year !== undefined) ({ results } = await search());
-    const best = bestResult(results, title, year, (r) => [r.name, r.original_name], (r) => r.first_air_date);
+    const best = bestResult(results, title, year, languages, (r) => [r.name, r.original_name], (r) => r.first_air_date);
     if (!best) return undefined;
 
     const tv = await this.get<TvDetails>(`/tv/${best.id}`);
@@ -168,24 +168,32 @@ function looksLikeReadAccessToken(key: string): boolean {
 }
 
 /**
- * The result whose title (or original title) is the searched one and whose year is
- * the file's year, else the best partial fit; TMDB's own order (popularity and
- * relevance) breaks ties. Undefined when there are no results.
+ * The result whose title (or original title) is the searched one, then whose year is the
+ * file's year, then that was made in one of the languages, else the best partial fit; TMDB's
+ * own order (popularity and relevance) breaks ties. Each outweighs all that follow it, so a
+ * dubbed copy's language never costs it a better title or year. Undefined when there are no results.
  */
-function bestResult<R extends { popularity?: number }>(
+function bestResult<R extends { popularity?: number; original_language?: string }>(
   results: R[],
   title: string,
   year: number | undefined,
+  languages: string[],
   titlesOf: (r: R) => (string | undefined)[],
   dateOf: (r: R) => string | undefined,
 ): R | undefined {
   const wanted = normaliseTitle(title);
   const score = (r: R) =>
-    (titlesOf(r).some((t) => t && normaliseTitle(t) === wanted) ? 2 : 0) +
-    (year !== undefined && yearOf(dateOf(r)) === year ? 1 : 0);
+    (titlesOf(r).some((t) => t && normaliseTitle(t) === wanted) ? 4 : 0) +
+    (year !== undefined && yearOf(dateOf(r)) === year ? 2 : 0) +
+    (languages.includes(languageOf(r.original_language)) ? 1 : 0);
   return results
     .map((r, i) => ({ r, i, s: score(r) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)[0]?.r;
+}
+
+/** TMDB says "cn" for Cantonese; files just say Chinese. */
+function languageOf(originalLanguage: string | undefined): string {
+  return originalLanguage === "cn" ? "zh" : (originalLanguage ?? "");
 }
 
 function yearOf(date: string | undefined | null): number | null {
@@ -199,8 +207,15 @@ function ref(size: string, path: string | null | undefined): string | null {
 }
 
 type SearchResults<R> = { results: R[] };
-type MovieResult = { id: number; title?: string; original_title?: string; release_date?: string; popularity?: number };
-type TvResult = { id: number; name?: string; original_name?: string; first_air_date?: string; popularity?: number };
+type MovieResult = { id: number; title?: string; original_title?: string; release_date?: string; popularity?: number; original_language?: string };
+type TvResult = {
+  id: number;
+  name?: string;
+  original_name?: string;
+  first_air_date?: string;
+  popularity?: number;
+  original_language?: string;
+};
 type Genre = { id: number; name: string };
 type MovieDetails = {
   id: number;

@@ -8,7 +8,7 @@ import type { ArtworkCache } from "./artwork.js";
 import type { Catalogue } from "./catalogue.js";
 import { messageOf } from "./errors.js";
 import type { FileNameGuess } from "./file-name-parser.js";
-import { nameIdentityOf, titleKindOf } from "./identity.js";
+import { lookupKeyOf, nameIdentityOf, titleKindOf } from "./identity.js";
 import { episodeFrameSource, frameSource, type LibraryStore, type MatchRow } from "./library-store.js";
 import { mapLimit } from "./map-limit.js";
 
@@ -16,6 +16,9 @@ const CATALOGUE_CONCURRENCY = 4;
 const FRAME_GRAB_CONCURRENCY = 2;
 /** A Title the catalogue had no Match for is looked up again after this long. */
 const RETRY_NO_MATCH_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What a file's name says it is, and the languages it was probably made in (see language-hints.ts). */
+export type TitleGuess = { guess: FileNameGuess; languages: string[] };
 
 export class Matcher {
   private readonly store: LibraryStore;
@@ -34,43 +37,50 @@ export class Matcher {
     this.catalogue = catalogue;
   }
 
-  /** The Match a parsed file's Title has from an earlier lookup, without going online. */
-  matchOf(guess: FileNameGuess): MatchRow | undefined {
-    const catalogueId = this.store.lookup(nameIdentityOf(guess).key)?.catalogueId;
+  /**
+   * The Match a parsed file's Title has from an earlier lookup, without going online. Until a
+   * lookup with its languages has been made, one by name alone counts: a Library matched before
+   * languages were looked at keeps its Matches while the internet is down.
+   */
+  matchOf({ guess, languages }: TitleGuess): MatchRow | undefined {
+    const lookup = this.store.lookup(lookupKeyOf(guess, languages)) ?? this.store.lookup(nameIdentityOf(guess).key);
+    const catalogueId = lookup?.catalogueId;
     return catalogueId ? this.store.match(catalogueId) : undefined;
   }
 
   /**
    * Looks up in the catalogue every Title that has not been looked up yet (or had no
-   * Match a while ago). Returns true when a new Match was found. A failed lookup
+   * Match a while ago). Returns true when a Match was found or dropped. A failed lookup
    * (e.g. no internet) is not saved, so it is tried again on the next scan.
    */
-  async matchNew(guesses: FileNameGuess[], now = Date.now()): Promise<boolean> {
+  async matchNew(titles: TitleGuess[], now = Date.now()): Promise<boolean> {
     const catalogue = this.catalogue;
     if (!catalogue) return false;
-    const toLookUp = new Map<string, FileNameGuess>();
-    for (const guess of guesses) {
-      const key = nameIdentityOf(guess).key;
+    const toLookUp = new Map<string, TitleGuess>();
+    for (const title of titles) {
+      const key = lookupKeyOf(title.guess, title.languages);
       const before = this.store.lookup(key);
       const due = !before || (before.catalogueId === null && now - before.checkedAt > RETRY_NO_MATCH_AFTER_MS);
-      if (due && !toLookUp.has(key)) toLookUp.set(key, guess);
+      if (due && !toLookUp.has(key)) toLookUp.set(key, title);
     }
 
-    let found = false;
-    await mapLimit([...toLookUp], CATALOGUE_CONCURRENCY, async ([key, guess]) => {
+    let changed = false;
+    await mapLimit([...toLookUp], CATALOGUE_CONCURRENCY, async ([key, title]) => {
+      const { guess, languages } = title;
       const name = guess.kind === "movie" ? guess.title : guess.seriesTitle;
       try {
         const match =
           guess.kind === "movie"
-            ? await catalogue.findMovie(guess.title, guess.year)
-            : await catalogue.findSeries(guess.seriesTitle, guess.seriesYear);
+            ? await catalogue.findMovie(guess.title, guess.year, languages)
+            : await catalogue.findSeries(guess.seriesTitle, guess.seriesYear, languages);
+        const before = this.matchOf(title);
         this.store.saveLookup(key, titleKindOf(guess), match, now);
-        if (match) found = true;
+        if (match || before) changed = true;
       } catch (error) {
         console.warn(`Catalogue lookup for "${name}" failed, will retry on the next scan: ${messageOf(error)}`);
       }
     });
-    return found;
+    return changed;
   }
 
   /**

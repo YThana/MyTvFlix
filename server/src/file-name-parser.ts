@@ -1,6 +1,7 @@
 // File Name Parser: turns a messy video file name (and the folders it sits in)
 // into a guess of what it is: a Movie with a clean title and optional year, or
 // an Episode of a Series with its season and episode numbers. Pure: no I/O.
+import { languagesInFolderName, languagesInTags, type NamedLanguages } from "./language-hints.js";
 
 export type MovieGuess = { kind: "movie"; title: string; year?: number };
 export type EpisodeGuess = {
@@ -42,6 +43,34 @@ export function parseFileName(relativePath: string): FileNameGuess {
 
   const movie = cleanTitle(name);
   return { kind: "movie", title: movie.title || name.trim() || fileName, year: movie.year };
+}
+
+/**
+ * What the file's name and then each folder it is in (nearest first) say about language.
+ * Only tags count, not the title itself: "English Vinglish (2012) Hindi" is Hindi.
+ *
+ * @param path like parseFileName's, but may start with the Media Folder's own name,
+ *   e.g. "Tamil Movies/Vikram (2022).mkv".
+ */
+export function namedLanguages(path: string): NamedLanguages[] {
+  const [file = "", ...folders] = path.split("/").filter((s) => s.length > 0).reverse();
+  const name = spaced(withoutSitePrefix(file.replace(/\.[A-Za-z0-9]{2,4}$/, "")));
+  return [
+    languagesInTags(tagsOf(name)),
+    ...folders.map((folder) => {
+      const folderName = spaced(withoutSitePrefix(folder));
+      const sorting = languagesInFolderName(folderName);
+      return sorting.languages.length > 0 || sorting.dubbed ? sorting : languagesInTags(tagsOf(folderName));
+    }),
+  ];
+}
+
+/** Everything in a name that comes after its title: for an Episode, around its episode code. */
+function tagsOf(name: string): string {
+  const code = episodeCode(name);
+  if (!code) return cleanTitle(name).tags;
+  // What follows the code is an Episode's name and tags; the code stands in for the title.
+  return `${cleanTitle(name.slice(0, code.index)).tags} ${cleanTitle(name.slice(code.index).replace(/^s(\d+)[\s.]+e/i, "s$1e")).tags}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,9 +174,10 @@ const WEAK_TAG = /^(?:true|org|original|dual|audio|english|eng|korean|japanese|c
 
 /**
  * Cleans a raw name into a title and optional year: strips bracketed noise and
- * everything from the first year or tag onwards.
+ * everything from the first year or tag onwards. `tags` is that noise and what
+ * comes after the title.
  */
-function cleanTitle(raw: string): { title: string; year?: number } {
+function cleanTitle(raw: string): { title: string; year?: number; tags: string } {
   // Brackets: a year in brackets is kept as a year; any other bracketed text is noise
   // that ends the title. An unclosed bracket swallows the rest of the name.
   type Token = { kind: "word" | "year" | "noise"; text: string };
@@ -200,5 +230,9 @@ function cleanTitle(raw: string): { title: string; year?: number } {
     .replace(/^[\s\-–—:,.]+|[\s\-–—:,]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  return { title, year: yearIndex > 0 ? Number(tokens[yearIndex]!.text) : undefined };
+  const tags = tokens
+    .filter((t, i) => t.kind === "noise" || (t.kind === "word" && i >= end))
+    .map((t) => t.text)
+    .join(" ");
+  return { title, year: yearIndex > 0 ? Number(tokens[yearIndex]!.text) : undefined, tags };
 }
