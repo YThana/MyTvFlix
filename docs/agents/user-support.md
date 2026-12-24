@@ -129,7 +129,7 @@ Start with the Doctor: `mytvflix doctor` (add `--json` for machine-readable outp
 | TV: **"… didn't allow this TV"** / **"Too many TVs are waiting on …"** | Denied, or too many requests | Allow it on the settings page (or wait 5 minutes), then **Try again** on the TV. |
 | TV: Which Server? | Two Servers on the Wi-Fi | Pick one. It's remembered; change it in **Settings → Switch Server** on the TV. |
 | A video is missing | Not in a Media Folder, still copying, or unreadable | Check the Media Folders and **Library status**. A file being copied appears once the copy finishes. |
-| Wrong poster or title | The name matched the wrong TMDB entry | Rename the file to `Title (Year).ext`, or `Series S01E02.ext`. |
+| Wrong poster or title | The name matched the wrong TMDB entry | Rename the file to `Title (Year).ext`, or `Series S01E02.ext`. If films in different languages share the name, add the language it was made in: `Title (Year) Tamil.ext`, or a folder named `Tamil`. |
 | **Every** file under *Files that couldn't be read* (Mac/Linux) | ffmpeg wasn't downloaded: installed without `--allow-scripts=ffmpeg-static` | `npm install -g --allow-scripts=ffmpeg-static mytvflix`, then restart the Server (`mytvflix stop`, then `mytvflix`). |
 | `No such built-in module: node:sqlite` or similar on start | Node.js older than 22.13 | Install the current LTS Node.js, then install again. |
 | *A port is already in use … Choose others with --port and --settings-port.* | Another program, or a Server already running | `mytvflix status`, then `mytvflix stop`, or other ports. |

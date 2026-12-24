@@ -92,7 +92,7 @@ The most common fixes:
 
 - **The TV can't find the computer.** Make sure both are on the same Wi-Fi and the computer is awake. On a Mac, allow **Local Network** for Terminal. On Windows, set your Wi-Fi to **Private**.
 - **A video won't play.** The TV can't play that file's format; another copy of the film usually works.
-- **The wrong poster.** Rename the file to `Title (Year)`.
+- **The wrong poster.** Rename the file to `Title (Year)`. If films in different languages share the name, add the language: `Title (Year) Tamil`.
 
 More in [Help](https://ythana.github.io/MyTvFlix/help.html). Still stuck? [Open an issue](https://github.com/YThana/MyTvFlix/issues/new) and tell us what you see.
 

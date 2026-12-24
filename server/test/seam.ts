@@ -17,8 +17,11 @@ const run = promisify(execFile);
 
 export type MediaFolder = { path: string; remove: () => Promise<void> };
 
-/** A sample video with a chosen picture size (e.g. "1280x720") and/or video bitrate (e.g. "400k"). */
-export type SampleFile = { path: string; resolution?: string; bitrate?: string };
+/**
+ * A sample video with a chosen picture size (e.g. "1280x720"), video bitrate (e.g. "400k") and/or
+ * audio track languages (e.g. ["tam", "eng"]; Tamil unless said otherwise, "und" for one that doesn't say).
+ */
+export type SampleFile = { path: string; resolution?: string; bitrate?: string; audio?: string[] };
 
 /** Creates a temporary Media Folder. Video files are generated with the bundled ffmpeg; anything else is written as plain text. */
 export async function createMediaFolder(files: (string | SampleFile)[]): Promise<MediaFolder> {
@@ -45,13 +48,14 @@ let sampleDir: Promise<string> | undefined;
 
 function sampleVideo(extension: string, look: Omit<SampleFile, "path">): Promise<string> {
   const resolution = look.resolution ?? "160x120";
-  const name = `sample-${resolution}-${look.bitrate ?? "default"}${extension}`;
+  const audio = look.audio ?? ["tam"];
+  const name = `sample-${resolution}-${look.bitrate ?? "default"}-${audio.join("-")}${extension}`;
   let sample = samples.get(name);
   if (!sample) {
     sampleDir ??= mkdtemp(join(tmpdir(), "mytvflix-samples-"));
     sample = sampleDir.then(async (dir) => {
       const target = join(dir, name);
-      await generateSampleVideo(target, resolution, look.bitrate);
+      await generateSampleVideo(target, resolution, look.bitrate, audio);
       return target;
     });
     samples.set(name, sample);
@@ -59,8 +63,8 @@ function sampleVideo(extension: string, look: Omit<SampleFile, "path">): Promise
   return sample;
 }
 
-/** A 1-second video (160x120 unless asked otherwise) with one 5.1 Tamil AAC audio track. */
-async function generateSampleVideo(target: string, resolution: string, bitrate: string | undefined): Promise<void> {
+/** A 1-second video (160x120 unless asked otherwise) with a 5.1 AAC audio track in each language. */
+async function generateSampleVideo(target: string, resolution: string, bitrate: string | undefined, audio: string[]): Promise<void> {
   if (!ffmpegPath) throw new Error("ffmpeg-static has no binary for this platform");
   const format = /\.m4v$/i.test(target) ? ["-f", "mp4"] : [];
   const videoBitrate = bitrate ? ["-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate] : [];
@@ -68,7 +72,8 @@ async function generateSampleVideo(target: string, resolution: string, bitrate: 
     "-hide_banner", "-loglevel", "error", "-y",
     "-f", "lavfi", "-i", `testsrc=duration=1:size=${resolution}:rate=10`,
     "-f", "lavfi", "-i", "sine=duration=1",
-    "-c:v", "mpeg4", ...videoBitrate, "-c:a", "aac", "-ac", "6", "-metadata:s:a:0", "language=tam",
+    "-c:v", "mpeg4", ...videoBitrate, "-c:a", "aac", "-ac", "6",
+    "-map", "0:v", ...audio.flatMap((language, i) => ["-map", "1:a", `-metadata:s:a:${i}`, `language=${language}`]),
     ...format, target,
   ]);
 }
