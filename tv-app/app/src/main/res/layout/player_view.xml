@@ -6,6 +6,7 @@
     android:layout_height="match_parent"
     android:focusable="true"
     android:keepScreenOn="true"
+    app:animation_enabled="false"
     app:controller_layout_id="@layout/player_controls"
     app:keep_content_on_player_reset="true"
     app:show_subtitle_button="false"

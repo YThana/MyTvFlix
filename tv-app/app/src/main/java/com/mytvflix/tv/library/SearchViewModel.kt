@@ -25,8 +25,28 @@ sealed interface SearchResults {
     data class ServerNotFound(val address: String) : SearchResults
 }
 
-/** What has been typed, and the results. Results for an earlier query stay on screen until the new ones arrive. */
-data class SearchState(val query: String = "", val results: SearchResults = SearchResults.Idle)
+/** How live Search results are ordered on screen. */
+enum class SearchSort { BestMatch, Title }
+
+/** What has been typed, active filters, and the results. Results for an earlier query stay on screen until new ones arrive. */
+data class SearchState(
+    val query: String = "",
+    val results: SearchResults = SearchResults.Idle,
+    val kindFilter: TitleKind? = null,
+    val sort: SearchSort = SearchSort.BestMatch,
+) {
+    /** Results narrowed by [kindFilter] and ordered by [sort]. */
+    fun visibleTitles(found: SearchResults.Found): List<TitleSummary> {
+        val narrowed = kindFilter?.let { kind -> found.titles.filter { it.kind == kind } } ?: found.titles
+        return when (sort) {
+            SearchSort.BestMatch -> narrowed
+            SearchSort.Title -> narrowed.sortedBy { sortKey(it.title) }
+        }
+    }
+
+    private fun sortKey(title: String): String =
+        title.lowercase().removePrefix("the ").removePrefix("a ").removePrefix("an ")
+}
 
 /** What the Search screen should do after the viewer picks a result. */
 sealed interface SearchAction {
@@ -54,6 +74,14 @@ class SearchViewModel(private val client: ServerClient) : ViewModel() {
     fun backspace() = changeQuery(_state.value.query.dropLast(1))
 
     fun clear() = changeQuery("")
+
+    fun filterByKind(kind: TitleKind?) {
+        _state.update { it.copy(kindFilter = kind) }
+    }
+
+    fun sortBy(sort: SearchSort) {
+        _state.update { it.copy(sort = sort) }
+    }
 
     /**
      * What the viewer said into voice search: it replaces the query and is searched at once (no typing

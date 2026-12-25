@@ -15,18 +15,29 @@ import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
 import com.mytvflix.tv.R
 
-val Background = Color(0xFF0E1116)
-val SurfaceColor = Color(0xFF1A1F27)
+val Background = Color(0xFF0B0D12)
+val SurfaceColor = Color(0xFF141821)
 /** Panels and keys that sit on [SurfaceColor], and focused list rows. */
-val RaisedColor = Color(0xFF232A34)
+val RaisedColor = Color(0xFF1E2430)
+/** Translucent dark-glass surfaces used across cards, rails, drawers and pills. */
+val GlassSurface = Color(0xCC151A24)
+val GlassSurfaceDense = Color(0xEB131822)
+val GlassRaised = Color(0xE0232B3A)
+val GlassFill = Color(0x14FFFFFF)
+val GlassBorder = Color(0x1EFFFFFF)
+val GlassBorderStrong = Color(0x33FFFFFF)
 val Accent = Color(0xFFE8A33D)
-val OnBackground = Color(0xFFF5F5F5)
+/** Warm crimson-red accent paired with [Accent] for watch progress bars and active markers. */
+val Crimson = Color(0xFFE5484D)
+/** Connected / healthy status green for Server connection badges. */
+val ConnectedGreen = Color(0xFF3DDC84)
+val OnBackground = Color(0xFFF5F6F8)
 /** Secondary text on dark panels: between [OnBackground] and [Muted]. */
 val Soft = Color(0xFFC9D0D9)
-val Muted = Color(0xFFA7AFBA)
+val Muted = Color(0xFF9AA3B2)
 
-/** The thick amber outline every focusable element gets, so focus is easy to see from the sofa. */
-val FocusBorder = Border(border = BorderStroke(3.dp, Accent))
+/** The warm amber outline every focusable element gets, so focus is easy to see from the sofa. */
+val FocusBorder = Border(border = BorderStroke(2.5.dp, Accent))
 
 /**
  * Sora, for the wordmark, page titles and row titles; Inter, for everything read rather than glanced

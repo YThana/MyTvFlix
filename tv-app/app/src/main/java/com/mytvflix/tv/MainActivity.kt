@@ -57,6 +57,7 @@ import com.mytvflix.tv.update.AndroidTvAppInstaller
 import com.mytvflix.tv.update.TvAppInstaller
 import com.mytvflix.tv.ui.Background
 import com.mytvflix.tv.ui.LaunchOverlay
+import com.mytvflix.tv.ui.TopNavActions
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -81,9 +82,10 @@ class MainActivity : ComponentActivity() {
         val installer = AndroidTvAppInstaller(this)
         // Names this TV (as set in its settings) and the TV App's version to the Server's dashboard.
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        val deviceName = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
         val userAgent = tvAppUserAgent(
             appVersion = appVersion,
-            deviceName = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
+            deviceName = deviceName,
         )
         // A Server with "Only approved TVs" on gets this TV's token with every request: the API, Artwork and playback.
         val access = ServerAccess(SharedPreferencesAccessTokenStore(this))
@@ -114,7 +116,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) {
-                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access, appVersion, installer)
+                    TvApp(lastServer, discovery, subtitleChoice, clientFor, access, appVersion, deviceName, installer)
                     if (launching) LaunchOverlay(onDone = { launching = false })
                 }
             }
@@ -185,6 +187,7 @@ private fun TvApp(
     clientFor: (String) -> ServerClient,
     access: ServerAccess,
     appVersion: String,
+    deviceName: String,
     installer: TvAppInstaller,
 ) {
     val backStack = remember { mutableStateListOf<Screen>(Screen.FindServer) }
@@ -201,6 +204,15 @@ private fun TvApp(
         backStack += Screen.Home(client)
     }
 
+    // Switching top-level tabs from the left rail keeps Home as the root so Back always returns to Home.
+    val navigateTopLevel: (Screen) -> Unit = { destination ->
+        while (backStack.size > 1) {
+            val removed = backStack.removeAt(backStack.lastIndex)
+            savedStates.removeState(removed.stateKey)
+        }
+        if (destination !is Screen.Home) backStack += destination
+    }
+
     // The Server refused this TV (not approved, or removed on its settings page): ask to be approved.
     LaunchedEffect(access) {
         access.approvalNeeded.collect { client ->
@@ -214,7 +226,7 @@ private fun TvApp(
 
     val screen = backStack.last()
     savedStates.SaveableStateProvider(screen.stateKey) {
-        ScreenContent(screen, backStack, openLibrary, lastServer, discovery, subtitleChoice, clientFor, appVersion, installer)
+        ScreenContent(screen, backStack, openLibrary, navigateTopLevel, lastServer, discovery, subtitleChoice, clientFor, appVersion, deviceName, installer)
     }
 }
 
@@ -223,13 +235,23 @@ private fun ScreenContent(
     screen: Screen,
     backStack: MutableList<Screen>,
     openLibrary: (ServerClient) -> Unit,
+    navigateTopLevel: (Screen) -> Unit,
     lastServer: LastServerStore,
     discovery: ServerDiscovery,
     subtitleChoice: SubtitleChoiceStore,
     clientFor: (String) -> ServerClient,
     appVersion: String,
+    deviceName: String,
     installer: TvAppInstaller,
 ) {
+    fun navActionsFor(client: ServerClient) = TopNavActions(
+        onHome = { navigateTopLevel(Screen.Home(client)) },
+        onSearch = { navigateTopLevel(Screen.Search(client)) },
+        onMovies = { navigateTopLevel(Screen.Browse(client, TitleKind.Movie)) },
+        onSeries = { navigateTopLevel(Screen.Browse(client, TitleKind.Series)) },
+        onSettings = { navigateTopLevel(Screen.SwitchServer(client)) },
+    )
+
     when (screen) {
         Screen.FindServer, is Screen.SwitchServer -> {
             val switching = screen is Screen.SwitchServer
@@ -256,6 +278,8 @@ private fun ScreenContent(
                 onConnected = openLibrary,
                 onTypeAddress = { backStack += Screen.ServerAddress },
                 appVersion = appVersion,
+                deviceName = deviceName,
+                navActions = currentClient?.let(::navActionsFor),
             )
         }
 
@@ -299,6 +323,7 @@ private fun ScreenContent(
             )
             BrowseScreen(
                 viewModel,
+                navActions = navActionsFor(screen.client),
                 onOpenMovie = { backStack += Screen.Movie(screen.client, it) },
                 onOpenSeries = { backStack += Screen.Series(screen.client, it) },
                 onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },
@@ -312,6 +337,7 @@ private fun ScreenContent(
             )
             SearchScreen(
                 viewModel,
+                navActions = navActionsFor(screen.client),
                 onOpenMovie = { backStack += Screen.Movie(screen.client, it) },
                 onOpenSeries = { backStack += Screen.Series(screen.client, it) },
                 onSwitchServer = { backStack += Screen.SwitchServer(screen.client) },

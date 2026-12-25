@@ -26,7 +26,29 @@ data class Version(
     val creditsStatus: IntroStatus? = null,
     /** Whether a unique Post-credits scene plays after [credits]. */
     val postCreditsScene: Boolean = false,
-)
+    /** Video resolution from the Server's probe (null when unknown). */
+    val width: Int? = null,
+    val height: Int? = null,
+) {
+    /** Compact quality label for the player header, e.g. "4K · HEVC" or "1080p". */
+    val qualityBadge: String? get() {
+        val res = when {
+            height == null && width == null -> null
+            (height ?: 0) >= 2100 || (width ?: 0) >= 3800 -> "4K"
+            (height ?: 0) >= 1040 || (width ?: 0) >= 1900 -> "1080p"
+            (height ?: 0) >= 700 || (width ?: 0) >= 1260 -> "720p"
+            (height ?: 0) > 0 -> "${height}p"
+            else -> null
+        }
+        val lower = fileName.lowercase()
+        val codec = when {
+            "hevc" in lower || "x265" in lower || "h265" in lower || "h.265" in lower -> "HEVC"
+            "av1" in lower -> "AV1"
+            else -> null
+        }
+        return listOfNotNull(res, codec).joinToString(" · ").ifEmpty { null }
+    }
+}
 
 /** Where an Episode Version is in the Server finding its Intro. */
 enum class IntroStatus {

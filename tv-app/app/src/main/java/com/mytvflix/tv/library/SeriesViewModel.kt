@@ -30,6 +30,19 @@ sealed interface SeriesState {
 
         /** "Finding intros… 12 of 24 Episodes" while the Server is still finding this Season's Intros. */
         val introProgress: String? get() = introProgress(episodes)
+
+        /** Best Episode in this Season to Resume or Play next from the quick-action CTA button. */
+        val primaryEpisode: Episode? get() =
+            episodes.lastOrNull { it.progress != null }
+                ?: episodes.firstOrNull { !it.watched }
+                ?: episodes.firstOrNull()
+
+        /** True when every Episode in the shown Season is Watched. */
+        val seasonWatched: Boolean get() = episodes.isNotEmpty() && episodes.all { it.watched }
+
+        /** True when the viewer is partway through the shown Season. */
+        val seasonInProgress: Boolean get() =
+            !seasonWatched && episodes.any { it.progress != null || it.watched }
     }
 
     /** The Server at [address] did not answer: it may be off, asleep or off the Wi-Fi. */
@@ -61,7 +74,14 @@ class SeriesViewModel(private val client: ServerClient, private val seriesId: St
 
     /** Plays [episode]'s best Version, resuming from its Watch Progress if it has one. */
     fun play(episode: Episode) {
-        _toPlay.value = episode.playback(seriesId)
+        val seriesTitle = (_state.value as? SeriesState.Loaded)?.series?.title
+        _toPlay.value = episode.playback(seriesId, seriesTitle)
+    }
+
+    /** Plays [episode]'s best Version from the beginning, ignoring Watch Progress. */
+    fun playFromStart(episode: Episode) {
+        val seriesTitle = (_state.value as? SeriesState.Loaded)?.series?.title
+        _toPlay.value = episode.playback(seriesId, seriesTitle).copy(startAtSeconds = 0.0)
     }
 
     /**

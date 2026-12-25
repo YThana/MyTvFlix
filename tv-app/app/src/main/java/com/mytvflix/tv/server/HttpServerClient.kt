@@ -330,6 +330,8 @@ class HttpServerClient(
         credits = credits?.let { Credits(it.startSeconds, it.endSeconds) },
         creditsStatus = creditsStatus.toIntroStatus(),
         postCreditsScene = postCreditsScene,
+        width = width,
+        height = height,
     )
 
     private fun String?.toIntroStatus(): IntroStatus? = when (this) {
@@ -521,6 +523,8 @@ class HttpServerClient(
         val credits: IntroJson? = null,
         val creditsStatus: String? = null,
         val postCreditsScene: Boolean = false,
+        val width: Int? = null,
+        val height: Int? = null,
     )
 
     @Serializable
