@@ -2,8 +2,10 @@ package com.mytvflix.tv
 
 import com.mytvflix.tv.library.SearchAction
 import com.mytvflix.tv.library.SearchResults
+import com.mytvflix.tv.library.SearchSort
 import com.mytvflix.tv.library.SearchViewModel
 import com.mytvflix.tv.server.HttpServerClient
+import com.mytvflix.tv.server.TitleKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -199,5 +201,25 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals("xy", viewModel.state.value.query)
+    }
+
+    @Test
+    fun `search results can be filtered by Movies or Series and sorted A to Z`() = runTest(dispatcher) {
+        results("d", "The Dark/series", "Devara/movie", "Arrival Dawn/movie")
+        val viewModel = SearchViewModel(client())
+        viewModel.type("d")
+        advanceUntilIdle()
+
+        val found = viewModel.state.value.results as SearchResults.Found
+        assertEquals(listOf("The Dark", "Devara", "Arrival Dawn"), viewModel.state.value.visibleTitles(found).map { it.title })
+
+        viewModel.filterByKind(TitleKind.Movie)
+        assertEquals(listOf("Devara", "Arrival Dawn"), viewModel.state.value.visibleTitles(found).map { it.title })
+
+        viewModel.sortBy(SearchSort.Title)
+        assertEquals(listOf("Arrival Dawn", "Devara"), viewModel.state.value.visibleTitles(found).map { it.title })
+
+        viewModel.filterByKind(null)
+        assertEquals(listOf("Arrival Dawn", "The Dark", "Devara"), viewModel.state.value.visibleTitles(found).map { it.title })
     }
 }

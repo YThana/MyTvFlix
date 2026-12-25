@@ -399,4 +399,23 @@ class SeriesViewModelTest {
         assertEquals(1, viewModel.loaded.selectedSeason)
         assertEquals(1500.0, viewModel.loaded.episodes[1].progress!!.positionSeconds, 0.0)
     }
+
+    @Test
+    fun `primaryEpisode picks the in-progress Episode and Start over plays it from the beginning`() = runTest(dispatcher) {
+        dark()
+        darkSeason1WithProgress(e2Position = 750)
+        val viewModel = SeriesViewModel(client(), seriesId = "s1")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.loaded.seasonInProgress)
+        val primary = viewModel.loaded.primaryEpisode!!
+        assertEquals("e2", primary.id)
+
+        viewModel.playFromStart(primary)
+        val playback = viewModel.toPlay.value!!
+        assertEquals(Watchable.Episode("e2"), playback.item)
+        assertEquals(0.0, playback.startAtSeconds, 0.0)
+        assertEquals("Dark", playback.title)
+        assertEquals("S1 · E2  Lies", playback.subtitle)
+    }
 }

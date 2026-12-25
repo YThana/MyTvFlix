@@ -62,6 +62,12 @@ class MovieViewModel(private val client: ServerClient, private val movieId: Stri
         _toPlay.value = movie.playback()
     }
 
+    /** Play the Movie's best Version from the very beginning, ignoring Watch Progress. */
+    fun playFromStart() {
+        val movie = (_state.value as? MovieState.Loaded)?.movie ?: return
+        _toPlay.value = movie.playback()?.copy(startAtSeconds = 0.0)
+    }
+
     /** Call once the screen has started playing [toPlay]. */
     fun onPlayHandled() {
         _toPlay.value = null

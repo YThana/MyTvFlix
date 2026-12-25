@@ -77,6 +77,9 @@ class HomeViewModel(
     /** Shown under the top bar when this TV App and the Server have different versions, or during an update. */
     val updateState: StateFlow<TvAppUpdateState> = updater.state
 
+    /** Connected Server's name once learned from its server info (shown in the top-right status pill). */
+    val serverName: StateFlow<String?> = updater.serverName
+
     private var loading: Job? = null
 
     init {
@@ -132,7 +135,7 @@ class HomeViewModel(
      */
     fun resume(item: ContinueWatchingItem) {
         item.episode?.let {
-            _action.value = HomeAction.Play(it.playback(seriesId = item.title.id))
+            _action.value = HomeAction.Play(it.playback(seriesId = item.title.id, seriesTitle = item.title.title))
             return
         }
         play(item.title)

@@ -185,4 +185,22 @@ class MovieViewModelTest {
 
         assertEquals(600.0, viewModel.loaded.resumeAt!!, 0.0)
     }
+
+    @Test
+    fun `Start over plays from the beginning even when Watch Progress exists, with header metadata`() = runTest(dispatcher) {
+        routes.json(
+            "/v1/titles/m1",
+            blackGoldWith(""""watched":false,"progress":{"positionSeconds":1830,"durationSeconds":8520}"""),
+        )
+        val viewModel = MovieViewModel(client(), "m1")
+        advanceUntilIdle()
+
+        viewModel.playFromStart()
+
+        val playback = viewModel.toPlay.value!!
+        assertEquals(0.0, playback.startAtSeconds, 0.0)
+        assertEquals("Black Gold", playback.title)
+        assertEquals("2026", playback.subtitle)
+        assertEquals("1080p", playback.version.qualityBadge)
+    }
 }

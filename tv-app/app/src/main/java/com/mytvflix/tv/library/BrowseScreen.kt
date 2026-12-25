@@ -1,5 +1,8 @@
 package com.mytvflix.tv.library
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
@@ -42,9 +46,15 @@ import com.mytvflix.tv.server.BrowseSort
 import com.mytvflix.tv.server.TitleKind
 import com.mytvflix.tv.ui.Accent
 import com.mytvflix.tv.ui.Background
-import com.mytvflix.tv.ui.Soft
+import com.mytvflix.tv.ui.CinemaAmbientBackground
+import com.mytvflix.tv.ui.CinemaTopBar
 import com.mytvflix.tv.ui.EmptyLibraryMessage
+import com.mytvflix.tv.ui.GlassBorder
+import com.mytvflix.tv.ui.GlassMetaPill
+import com.mytvflix.tv.ui.GlassRaised
+import com.mytvflix.tv.ui.GlassSurface
 import com.mytvflix.tv.ui.Muted
+import com.mytvflix.tv.ui.NavDestination
 import com.mytvflix.tv.ui.OnBackground
 import com.mytvflix.tv.ui.PosterCard
 import com.mytvflix.tv.ui.PosterHeight
@@ -52,16 +62,18 @@ import com.mytvflix.tv.ui.PosterWidth
 import com.mytvflix.tv.ui.ScreenEdge
 import com.mytvflix.tv.ui.ServerNotFoundPanel
 import com.mytvflix.tv.ui.SkeletonBlock
+import com.mytvflix.tv.ui.Soft
+import com.mytvflix.tv.ui.TopNavActions
 import com.mytvflix.tv.ui.requestFocusIfShown
 
 /**
- * Browse all: every Movie (or every Series) as a grid of posters, with the sort order and a genre
- * choice above it. Changing either reloads the grid from the top; scrolling down loads more.
- * OK on a poster opens its Movie or Series page, and Back returns focus to that poster.
+ * Browse all: floating frosted-glass top navigation bar + every Movie (or every Series) as a grid
+ * of posters, with frosted-glass sort and genre filter chips above it.
  */
 @Composable
 fun BrowseScreen(
     viewModel: BrowseViewModel,
+    navActions: TopNavActions,
     onOpenMovie: (movieId: String) -> Unit,
     onOpenSeries: (seriesId: String) -> Unit,
     onSwitchServer: () -> Unit,
@@ -78,11 +90,9 @@ fun BrowseScreen(
         viewModel.onActionHandled()
     }
 
-    // The poster (or control) that had focus, kept while the viewer is on a Title's page.
     var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val gridState = rememberLazyGridState()
 
-    // A new sort or genre starts the grid at the top (but coming back to the screen keeps the scroll position).
     var shownFor by rememberSaveable { mutableStateOf("${state.sort}/${state.genre}") }
     LaunchedEffect(state.sort, state.genre) {
         val now = "${state.sort}/${state.genre}"
@@ -92,7 +102,6 @@ fun BrowseScreen(
         }
     }
 
-    // Near the end of what is loaded, ask for the next page.
     val grid = state.grid
     if (grid is BrowseGrid.Loaded && grid.hasMore) {
         LaunchedEffect(grid) {
@@ -101,43 +110,47 @@ fun BrowseScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
-        BrowseHeader(state, focusedKey, onFocused = { focusedKey = it }, viewModel::sortBy, viewModel::filterBy)
-        when (grid) {
-            BrowseGrid.Loading -> GridSkeleton()
-            is BrowseGrid.ServerNotFound -> Box(Modifier.padding(horizontal = ScreenEdge)) {
-                ServerNotFoundPanel(grid.address, viewModel::tryAgain, onSwitchServer)
-            }
-            is BrowseGrid.Loaded ->
-                if (grid.titles.isEmpty()) {
-                    EmptyGrid(state)
-                } else {
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(PosterWidth + 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        // Room around the posters for the focused one to grow without being clipped.
-                        contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 16.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(grid.titles, key = { it.id }, contentType = { "poster" }) { title ->
-                            val key = "title:${title.id}"
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                PosterCard(
-                                    title,
-                                    onClick = { viewModel.select(title) },
-                                    modifier = Modifier.restoreFocus(key, focusedKey, onFocused = { focusedKey = it }),
-                                )
+    val activeDestination = if (state.kind == TitleKind.Movie) NavDestination.Movies else NavDestination.Series
+
+    Box(Modifier.fillMaxSize()) {
+        CinemaAmbientBackground()
+        Column(Modifier.fillMaxSize()) {
+            CinemaTopBar(active = activeDestination, actions = navActions)
+            BrowseHeader(state, focusedKey, onFocused = { focusedKey = it }, viewModel::sortBy, viewModel::filterBy)
+            when (grid) {
+                BrowseGrid.Loading -> GridSkeleton()
+                is BrowseGrid.ServerNotFound -> Box(Modifier.padding(horizontal = ScreenEdge)) {
+                    ServerNotFoundPanel(grid.address, viewModel::tryAgain, onSwitchServer)
+                }
+                is BrowseGrid.Loaded ->
+                    if (grid.titles.isEmpty()) {
+                        EmptyGrid(state)
+                    } else {
+                        LazyVerticalGrid(
+                            state = gridState,
+                            columns = GridCells.Adaptive(PosterWidth + 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 16.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(grid.titles, key = { it.id }, contentType = { "poster" }) { title ->
+                                val key = "title:${title.id}"
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                    PosterCard(
+                                        title,
+                                        onClick = { viewModel.select(title) },
+                                        modifier = Modifier.restoreFocus(key, focusedKey, onFocused = { focusedKey = it }),
+                                    )
+                                }
                             }
                         }
                     }
-                }
+            }
         }
     }
 }
 
-/** How many posters before the end of what is loaded the next page is asked for. */
 private const val LOAD_AHEAD = 21
 
 @Composable
@@ -149,7 +162,7 @@ private fun BrowseHeader(
     onGenre: (String?) -> Unit,
 ) {
     val noun = if (state.kind == TitleKind.Movie) "Movies" else "Series"
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 10.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -157,30 +170,39 @@ private fun BrowseHeader(
         ) {
             Text(
                 "All $noun",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineMedium,
                 color = OnBackground,
             )
             (state.grid as? BrowseGrid.Loaded)?.let {
-                Text("${it.total}", style = MaterialTheme.typography.titleMedium, color = Muted)
+                GlassMetaPill("${it.total}", textColor = Muted)
             }
             Spacer(Modifier.weight(1f))
-            ChoiceChip(
-                "A–Z",
-                selected = state.sort == BrowseSort.Title,
-                onClick = { onSort(BrowseSort.Title) },
-                modifier = Modifier.restoreFocus("sort:title", focusedKey, onFocused, takeFirstFocus = true),
-            )
-            ChoiceChip(
-                "Recently added",
-                selected = state.sort == BrowseSort.Added,
-                onClick = { onSort(BrowseSort.Added) },
-                modifier = Modifier.restoreFocus("sort:added", focusedKey, onFocused),
-            )
+            val pillShape = RoundedCornerShape(50)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .background(GlassSurface, pillShape)
+                    .border(BorderStroke(1.dp, GlassBorder), pillShape)
+                    .padding(4.dp),
+            ) {
+                ChoiceChip(
+                    "A–Z",
+                    selected = state.sort == BrowseSort.Title,
+                    onClick = { onSort(BrowseSort.Title) },
+                    modifier = Modifier.restoreFocus("sort:title", focusedKey, onFocused, takeFirstFocus = true),
+                )
+                ChoiceChip(
+                    "Recently added",
+                    selected = state.sort == BrowseSort.Added,
+                    onClick = { onSort(BrowseSort.Added) },
+                    modifier = Modifier.restoreFocus("sort:added", focusedKey, onFocused),
+                )
+            }
         }
         if (state.genres.isNotEmpty()) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 2.dp),
             ) {
                 item(key = "all") {
                     ChoiceChip(
@@ -203,10 +225,6 @@ private fun BrowseHeader(
     }
 }
 
-/**
- * Takes focus when the screen appears if it is what had focus last (or, with [takeFirstFocus],
- * when nothing had focus yet), and records when it gets focus.
- */
 @Composable
 internal fun Modifier.restoreFocus(
     key: String,
@@ -221,22 +239,27 @@ internal fun Modifier.restoreFocus(
     return this.focusRequester(requester).onFocusChanged { if (it.isFocused) onFocused(key) }
 }
 
-/** A pill to pick one of several choices: white when chosen, amber when focused. */
 @Composable
 private fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
     Button(
         onClick = onClick,
         modifier = modifier,
+        shape = ButtonDefaults.shape(shape),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) OnBackground else OnBackground.copy(alpha = 0.08f),
+            containerColor = if (selected) Accent else GlassSurface,
             contentColor = if (selected) Background else Soft,
-            focusedContainerColor = Accent,
-            focusedContentColor = Background,
+            focusedContainerColor = if (selected) Accent else GlassRaised,
+            focusedContentColor = if (selected) Background else OnBackground,
             pressedContainerColor = Accent,
             pressedContentColor = Background,
         ),
-        scale = ButtonDefaults.scale(focusedScale = 1.06f),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+        border = ButtonDefaults.border(
+            border = if (selected) Border.None else Border(BorderStroke(1.dp, GlassBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, if (selected) OnBackground else Accent), shape = shape),
+        ),
+        scale = ButtonDefaults.scale(focusedScale = 1.05f),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium))
     }

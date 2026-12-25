@@ -62,6 +62,9 @@ class TvAppUpdateController(
     private val _checkMessage = MutableStateFlow<String?>(null)
     val checkMessage: StateFlow<String?> = _checkMessage.asStateFlow()
 
+    private val _serverName = MutableStateFlow<String?>(null)
+    val serverName: StateFlow<String?> = _serverName.asStateFlow()
+
     private var checkingJob: Job? = null
     private var updatingJob: Job? = null
 
@@ -79,7 +82,9 @@ class TvAppUpdateController(
         if (_state.value !is TvAppUpdateState.UpToDate && _state.value !is TvAppUpdateState.ServerOutOfDate) return
         scope.launch {
             try {
-                val next = versionState(currentAppVersion, client.serverInfo().version)
+                val info = client.serverInfo()
+                _serverName.value = info.name
+                val next = versionState(currentAppVersion, info.version)
                 if (_state.value is TvAppUpdateState.UpToDate || _state.value is TvAppUpdateState.ServerOutOfDate) {
                     _state.value = next
                 }
@@ -98,7 +103,9 @@ class TvAppUpdateController(
         _checkMessage.value = null
         checkingJob = scope.launch {
             try {
-                val next = versionState(currentAppVersion, client.serverInfo().version)
+                val info = client.serverInfo()
+                _serverName.value = info.name
+                val next = versionState(currentAppVersion, info.version)
                 _state.value = next
                 _checkMessage.value = if (next is TvAppUpdateState.UpToDate) {
                     "Up to date (MyTvFlix $currentAppVersion)."

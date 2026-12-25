@@ -603,7 +603,10 @@ class PlayerViewModel(
             }
             creditsDismissed = true
             _state.update {
-                it.copy(creditsPrompt = null, playNext = next.playback(seriesId).copy(audioLanguage = audioLanguageToKeep()))
+                it.copy(
+                    creditsPrompt = null,
+                    playNext = next.playback(seriesId, playback.title).copy(audioLanguage = audioLanguageToKeep()),
+                )
             }
         }
     }
@@ -647,7 +650,12 @@ class PlayerViewModel(
                 _state.update { it.copy(nextEpisode = NextEpisodeCountdown(next, secondsLeft)) }
                 delay(1_000)
             }
-            _state.update { it.copy(nextEpisode = null, playNext = next.playback(seriesId).copy(audioLanguage = audioLanguageToKeep())) }
+            _state.update {
+                it.copy(
+                    nextEpisode = null,
+                    playNext = next.playback(seriesId, playback.title).copy(audioLanguage = audioLanguageToKeep()),
+                )
+            }
         }
     }
 
@@ -725,7 +733,7 @@ class PlayerViewModel(
             it.copy(
                 nextEpisode = null,
                 creditsPrompt = null,
-                playNext = episode.playback(seriesId).copy(audioLanguage = audioLanguageToKeep()),
+                playNext = episode.playback(seriesId, playback.title).copy(audioLanguage = audioLanguageToKeep()),
             )
         }
     }

@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,56 +39,58 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.mytvflix.tv.player.Playback
 import com.mytvflix.tv.server.ContinueWatchingItem
 import com.mytvflix.tv.server.FeaturedTitle
 import com.mytvflix.tv.server.HomeRow
 import com.mytvflix.tv.server.TitleKind
 import com.mytvflix.tv.server.TitleSummary
-import com.mytvflix.tv.player.Playback
-import com.mytvflix.tv.update.TvAppUpdateState
-import com.mytvflix.tv.update.UpdateActions
-import com.mytvflix.tv.update.UpdateBanner
-import com.mytvflix.tv.update.rememberInstallSettingsOpener
 import com.mytvflix.tv.ui.Accent
 import com.mytvflix.tv.ui.Backdrop
 import com.mytvflix.tv.ui.Background
+import com.mytvflix.tv.ui.CinemaAmbientBackground
+import com.mytvflix.tv.ui.CinemaTopBar
+import com.mytvflix.tv.ui.ContinueCardHeight
+import com.mytvflix.tv.ui.ContinueCardWidth
+import com.mytvflix.tv.ui.ContinueWatchingCard
 import com.mytvflix.tv.ui.EmptyLibraryMessage
-import com.mytvflix.tv.ui.Muted
+import com.mytvflix.tv.ui.EyebrowStyle
+import com.mytvflix.tv.ui.GlassMetaPill
+import com.mytvflix.tv.ui.NavDestination
 import com.mytvflix.tv.ui.OnBackground
 import com.mytvflix.tv.ui.PlayLabel
 import com.mytvflix.tv.ui.PosterCard
 import com.mytvflix.tv.ui.PosterHeight
 import com.mytvflix.tv.ui.PosterWidth
 import com.mytvflix.tv.ui.PrimaryButton
+import com.mytvflix.tv.ui.RowTitleStyle
 import com.mytvflix.tv.ui.ScreenEdge
 import com.mytvflix.tv.ui.SecondaryButton
 import com.mytvflix.tv.ui.ServerNotFoundPanel
 import com.mytvflix.tv.ui.SkeletonBlock
-import com.mytvflix.tv.ui.SurfaceColor
-import com.mytvflix.tv.ui.Wordmark
-import com.mytvflix.tv.ui.EyebrowStyle
-import com.mytvflix.tv.ui.RowTitleStyle
-import com.mytvflix.tv.ui.SearchIcon
 import com.mytvflix.tv.ui.Soft
-import com.mytvflix.tv.ui.TopBarButton
-import com.mytvflix.tv.ui.metaLine
+import com.mytvflix.tv.ui.TopNavActions
+import com.mytvflix.tv.ui.Wordmark
 import com.mytvflix.tv.ui.requestFocusIfShown
+import com.mytvflix.tv.ui.runningTime
+import com.mytvflix.tv.update.TvAppUpdateState
+import com.mytvflix.tv.update.UpdateActions
+import com.mytvflix.tv.update.UpdateBanner
+import com.mytvflix.tv.update.rememberInstallSettingsOpener
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
- * The Home screen: a featured banner with the newest Title's background image, then the
- * sideways-scrolling rows the Server's Home endpoint gives (Continue Watching, Recently Added,
- * Movies, Series). OK on a Movie opens its Movie page; on a Series, its Series page; in Continue
- * Watching, it resumes the Movie or Episode straight away.
+ * The Home screen: floating frosted-glass top navigation bar, full-bleed hero showcase with
+ * frosted metadata badges and glowing amber Play CTA, wide 16:9 Continue Watching cards, and 2:3
+ * poster rows below.
  *
  * Home is fetched again whenever the viewer comes back to it, so Library changes show up, and
  * focus returns to the poster (or button) the viewer left from.
@@ -108,6 +108,7 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val serverName by viewModel.serverName.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val openInstallSettings = rememberInstallSettingsOpener(
@@ -142,11 +143,21 @@ fun HomeScreen(
         viewModel.onActionHandled()
     }
 
+    val navActions = TopNavActions(
+        onHome = {},
+        onSearch = onSearch,
+        onMovies = { onBrowseAll(TitleKind.Movie) },
+        onSeries = { onBrowseAll(TitleKind.Series) },
+        onSettings = onSwitchServer,
+    )
+
     when (val s = state) {
-        HomeState.Loading -> HomeSkeleton()
+        HomeState.Loading -> HomeSkeleton(navActions)
         is HomeState.Loaded ->
             if (s.isEmptyLibrary) {
                 EmptyLibrary(
+                    navActions = navActions,
+                    serverName = serverName,
                     onCheckAgain = viewModel::tryAgain,
                     onSwitchServer = onSwitchServer,
                     updateState = updateState,
@@ -156,87 +167,37 @@ fun HomeScreen(
                 HomeContent(
                     s,
                     HomePicks(viewModel::select, viewModel::play, viewModel::resume),
-                    TopBarActions(onSearch, onBrowseAll, onSwitchServer),
+                    navActions,
+                    serverName,
                     updateState,
                     updateActions,
                 )
             }
-        is HomeState.ServerNotFound -> Column(Modifier.fillMaxSize().padding(horizontal = ScreenEdge, vertical = 28.dp)) {
-            Wordmark()
-            ServerNotFoundPanel(s.address, viewModel::tryAgain, onSwitchServer)
+        is HomeState.ServerNotFound -> Box(Modifier.fillMaxSize()) {
+            CinemaAmbientBackground()
+            Column(Modifier.fillMaxSize().padding(horizontal = ScreenEdge, vertical = 28.dp)) {
+                Wordmark()
+                ServerNotFoundPanel(s.address, viewModel::tryAgain, onSwitchServer)
+            }
         }
     }
 }
 
-/** What picking something on Home does. */
 private class HomePicks(
     val select: (TitleSummary) -> Unit,
     val play: (TitleSummary) -> Unit,
     val resume: (ContinueWatchingItem) -> Unit,
 )
 
-/** What the buttons at the top of Home open. */
-private class TopBarActions(
-    val onSearch: () -> Unit,
-    val onBrowseAll: (TitleKind) -> Unit,
-    val onSwitchServer: () -> Unit,
-)
-
-/**
- * The top of every Home layout: the wordmark and the TV App's own controls: Search, Browse all
- * Movies or Series, and Settings (switch Server).
- */
-@Composable
-private fun HomeTopBar(actions: TopBarActions, focus: HomeFocus) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(top = 24.dp),
-    ) {
-        Wordmark(height = 30.dp)
-        Spacer(Modifier.weight(1f))
-        TopBarButton(
-            "Search",
-            onClick = actions.onSearch,
-            modifier = Modifier.rememberedFocus(focus, SEARCH),
-            icon = { SearchIcon(it) },
-        )
-        TopBarButton(
-            "All Movies",
-            onClick = { actions.onBrowseAll(TitleKind.Movie) },
-            modifier = Modifier.rememberedFocus(focus, ALL_MOVIES),
-        )
-        TopBarButton(
-            "All Series",
-            onClick = { actions.onBrowseAll(TitleKind.Series) },
-            modifier = Modifier.rememberedFocus(focus, ALL_SERIES),
-        )
-        TopBarButton("Settings", onClick = actions.onSwitchServer, modifier = Modifier.rememberedFocus(focus, SETTINGS))
-    }
-}
-
-// ---- Loaded Home ----
-
-/** Focus keys: the banner's buttons, and "rowId/titleId" for posters (a Title can be in several rows). */
 private const val FEATURED_PRIMARY = "featured:primary"
 private const val FEATURED_SECONDARY = "featured:secondary"
 private const val UPDATE = "update"
-private const val SETTINGS = "settings"
-private const val SEARCH = "search"
-private const val ALL_MOVIES = "all-movies"
-private const val ALL_SERIES = "all-series"
-
-private fun posterKey(row: HomeRow, title: TitleSummary) = "${row.id}/${title.id}"
-
 private const val CONTINUE_WATCHING = "continue-watching"
 
+private fun navKey(destination: NavDestination) = "nav:${destination.name}"
+private fun posterKey(row: HomeRow, title: TitleSummary) = "${row.id}/${title.id}"
 private fun continueKey(item: ContinueWatchingItem) = "$CONTINUE_WATCHING/${item.episode?.id ?: item.title.id}"
 
-/**
- * Remembers what had focus on Home, so that coming back (from a Movie page, the player…) puts focus
- * back on the same poster. [saved] survives leaving Home; [target] is the element to focus when Home
- * appears, until something has focus.
- */
 @Stable
 private class HomeFocus(private val saved: MutableState<String?>, var defaultKey: String) {
     var target by mutableStateOf(saved.value ?: defaultKey)
@@ -250,7 +211,6 @@ private class HomeFocus(private val saved: MutableState<String?>, var defaultKey
 
     fun shouldTakeFocus(key: String) = !done && target == key
 
-    /** The saved element has gone (e.g. its Title left the Library): focus the default one instead. */
     fun fallBack() {
         if (!done) target = defaultKey
     }
@@ -258,7 +218,6 @@ private class HomeFocus(private val saved: MutableState<String?>, var defaultKey
     val isDone get() = done
 }
 
-/** Gives this element focus when Home (re)appears and it is what had focus; records when it gets focus. */
 @Composable
 private fun Modifier.rememberedFocus(focus: HomeFocus, key: String): Modifier {
     val requester = remember { FocusRequester() }
@@ -272,7 +231,8 @@ private fun Modifier.rememberedFocus(focus: HomeFocus, key: String): Modifier {
 private fun HomeContent(
     home: HomeState.Loaded,
     picks: HomePicks,
-    topBar: TopBarActions,
+    navActions: TopNavActions,
+    serverName: String?,
     updateState: TvAppUpdateState,
     updateActions: UpdateActions,
 ) {
@@ -287,7 +247,6 @@ private fun HomeContent(
     val focus = remember { HomeFocus(savedFocus, defaultKey) }
     focus.defaultKey = defaultKey
 
-    // If the remembered element is gone (or off screen), focus the banner (or first poster) instead.
     LaunchedEffect(Unit) {
         repeat(3) { withFrameNanos { } }
         if (!focus.isDone) {
@@ -296,43 +255,58 @@ private fun HomeContent(
         }
     }
 
-    // Behind everything: the featured Title's background image, dimmed once the rows scroll up over it.
     val bannerShown by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val dim by animateFloatAsState(if (bannerShown) 0f else 0.7f, tween(400), label = "backdrop-dim")
+    val dim by animateFloatAsState(if (bannerShown) 0f else 0.72f, tween(400), label = "backdrop-dim")
+    val showExpandedUpdateBanner = updateState !is TvAppUpdateState.UpToDate && updateState !is TvAppUpdateState.Available
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val bannerHeight = maxHeight * 0.74f
+    BoxWithConstraints(Modifier.fillMaxSize().background(Background)) {
+        val bannerHeight = maxHeight * 0.63f
         Backdrop(home.featured?.backgroundUrl, dim = dim)
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "banner", contentType = "banner") {
                 Column(
                     Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } },
                 ) {
-                    HomeTopBar(topBar, focus)
-                    UpdateBanner(
-                        updateState,
-                        updateActions,
-                        modifier = Modifier.padding(horizontal = ScreenEdge).padding(top = 12.dp),
+                    CinemaTopBar(
+                        active = NavDestination.Home,
+                        actions = navActions,
+                        serverName = serverName,
+                        updateReadyVersion = (updateState as? TvAppUpdateState.Available)?.version,
+                        onStartUpdate = updateActions.onStartUpdate,
                         updateButtonModifier = Modifier.rememberedFocus(focus, UPDATE),
+                        itemModifier = { dest -> Modifier.rememberedFocus(focus, navKey(dest)) },
                     )
+                    if (showExpandedUpdateBanner) {
+                        UpdateBanner(
+                            updateState,
+                            updateActions,
+                            modifier = Modifier.padding(horizontal = ScreenEdge).padding(top = 10.dp),
+                            updateButtonModifier = Modifier.rememberedFocus(focus, UPDATE),
+                        )
+                    }
                     if (home.featured != null) {
-                        val headerAllowance = when (updateState) {
-                            TvAppUpdateState.UpToDate -> 72.dp
-                            is TvAppUpdateState.ServerOutOfDate -> 100.dp
-                            else -> 148.dp
+                        val headerAllowance = when {
+                            !showExpandedUpdateBanner -> 68.dp
+                            updateState is TvAppUpdateState.ServerOutOfDate -> 96.dp
+                            else -> 140.dp
                         }
-                        FeaturedBanner(home.featured, focus, picks.select, picks.play, Modifier.height(bannerHeight - headerAllowance))
+                        FeaturedBanner(
+                            home.featured,
+                            focus,
+                            picks.select,
+                            picks.play,
+                            Modifier.height((bannerHeight - headerAllowance).coerceAtLeast(210.dp)),
+                        )
                     } else {
                         Spacer(Modifier.height(24.dp))
                     }
                 }
             }
-            // Bring the row the viewer moves into to the top, so the row below peeks in under it.
             val scrollHere = { index: Int ->
                 Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(index) } }
             }
@@ -360,14 +334,17 @@ private fun FeaturedBanner(
     val title = featured.title
     Column(
         verticalArrangement = Arrangement.Bottom,
-        modifier = modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(bottom = 8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenEdge)
+            .padding(bottom = 6.dp),
     ) {
         Text(
             "NEW IN YOUR LIBRARY",
             style = EyebrowStyle,
             color = Accent,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             title.title,
             style = MaterialTheme.typography.displayMedium,
@@ -376,26 +353,37 @@ private fun FeaturedBanner(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 640.dp),
         )
-        val meta = listOf(metaLine(title.year, featured.info), featured.genres.take(3).joinToString(", "))
-            .filter { it.isNotEmpty() }
-            .joinToString("  ·  ")
-        if (meta.isNotEmpty()) {
+        val hasMeta = title.year != null || (featured.rating ?: 0.0) > 0.0 ||
+            (featured.runtimeMinutes ?: 0) > 0 || featured.genres.isNotEmpty()
+        if (hasMeta) {
             Spacer(Modifier.height(10.dp))
-            Text(meta, style = MaterialTheme.typography.titleMedium, color = Soft)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                title.year?.let { GlassMetaPill("$it") }
+                featured.rating?.takeIf { it > 0 }?.let {
+                    GlassMetaPill(String.format(Locale.ROOT, "%.1f", it), textColor = OnBackground, accentStar = true)
+                }
+                featured.runtimeMinutes?.takeIf { it > 0 }?.let { GlassMetaPill(runningTime(it)) }
+                if (featured.genres.isNotEmpty()) {
+                    GlassMetaPill(featured.genres.take(2).joinToString(" · "))
+                }
+            }
         }
         featured.description?.let {
             Spacer(Modifier.height(10.dp))
             Text(
                 it,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Muted,
-                maxLines = 3,
+                color = Soft.copy(alpha = 0.86f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 520.dp),
+                modifier = Modifier.widthIn(max = 540.dp),
             )
         }
-        Spacer(Modifier.height(22.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             when (title.kind) {
                 TitleKind.Movie -> {
                     PrimaryButton(
@@ -419,29 +407,28 @@ private fun FeaturedBanner(
 
 @Composable
 private fun TitleRow(row: HomeRow, focus: HomeFocus, onSelect: (TitleSummary) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             row.title,
             style = RowTitleStyle,
             color = OnBackground,
-            modifier = Modifier.padding(start = ScreenEdge, top = 8.dp),
+            modifier = Modifier.padding(start = ScreenEdge, top = 6.dp),
         )
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            // Room around the posters for the focused one to grow without being clipped.
-            contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 12.dp),
         ) {
             itemsIndexed(row.items, key = { _, t -> t.id }, contentType = { _, _ -> "poster" }) { _, title ->
-                PosterCard(title, onClick = { onSelect(title) }, modifier = Modifier.rememberedFocus(focus, posterKey(row, title)))
+                PosterCard(
+                    title,
+                    onClick = { onSelect(title) },
+                    modifier = Modifier.rememberedFocus(focus, posterKey(row, title)),
+                )
             }
         }
     }
 }
 
-/**
- * Continue Watching: posters with how far in the household is. An Episode is named under its Series'
- * poster ("S2 · E1 Secrets"). OK resumes it.
- */
 @Composable
 private fun ContinueWatchingRow(
     items: List<ContinueWatchingItem>,
@@ -449,23 +436,21 @@ private fun ContinueWatchingRow(
     onResume: (ContinueWatchingItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             "Continue Watching",
             style = RowTitleStyle,
             color = OnBackground,
-            modifier = Modifier.padding(start = ScreenEdge, top = 8.dp),
+            modifier = Modifier.padding(start = ScreenEdge, top = 6.dp),
         )
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(horizontal = ScreenEdge, vertical = 14.dp),
+            contentPadding = PaddingValues(start = ScreenEdge, end = ScreenEdge, top = 12.dp, bottom = 10.dp),
         ) {
-            itemsIndexed(items, key = { _, item -> continueKey(item) }, contentType = { _, _ -> "poster" }) { _, item ->
-                PosterCard(
-                    item.title,
+            itemsIndexed(items, key = { _, item -> continueKey(item) }, contentType = { _, _ -> "continue" }) { _, item ->
+                ContinueWatchingCard(
+                    item,
                     onClick = { onResume(item) },
-                    caption = item.episode?.let { "S${it.season} · E${it.episode}  ${it.displayName}" } ?: item.title.displayName,
-                    progress = item.progress,
                     modifier = Modifier.rememberedFocus(focus, continueKey(item)),
                 )
             }
@@ -473,36 +458,41 @@ private fun ContinueWatchingRow(
     }
 }
 
-// ---- Loading and empty Library ----
-
-/** The shape of Home while it loads: banner text and two rows of poster placeholders. */
 @Composable
-private fun HomeSkeleton() {
+private fun HomeSkeleton(navActions: TopNavActions) {
     Column(Modifier.fillMaxSize().background(Background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(top = 24.dp)) { Wordmark(height = 30.dp) }
+        CinemaTopBar(active = NavDestination.Home, actions = navActions)
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = ScreenEdge, top = 140.dp),
+            modifier = Modifier.padding(start = ScreenEdge, top = 96.dp),
         ) {
             SkeletonBlock(Modifier.size(width = 140.dp, height = 12.dp))
-            SkeletonBlock(Modifier.size(width = 360.dp, height = 36.dp))
-            SkeletonBlock(Modifier.size(width = 260.dp, height = 14.dp))
-            SkeletonBlock(Modifier.size(width = 110.dp, height = 38.dp), RoundedCornerShape(50))
+            SkeletonBlock(Modifier.size(width = 360.dp, height = 38.dp))
+            SkeletonBlock(Modifier.size(width = 280.dp, height = 22.dp))
+            SkeletonBlock(Modifier.size(width = 120.dp, height = 40.dp), RoundedCornerShape(50))
         }
-        Spacer(Modifier.height(36.dp))
-        SkeletonBlock(Modifier.padding(start = ScreenEdge).size(width = 150.dp, height = 16.dp))
+        Spacer(Modifier.height(34.dp))
+        SkeletonBlock(Modifier.padding(start = ScreenEdge).size(width = 160.dp, height = 18.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(start = ScreenEdge, top = 18.dp),
+            modifier = Modifier.padding(start = ScreenEdge, top = 16.dp),
         ) {
-            repeat(8) { SkeletonBlock(Modifier.size(width = PosterWidth, height = PosterHeight), RoundedCornerShape(10.dp)) }
+            repeat(4) { SkeletonBlock(Modifier.size(width = ContinueCardWidth, height = ContinueCardHeight), RoundedCornerShape(14.dp)) }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(start = ScreenEdge),
+        ) {
+            repeat(7) { SkeletonBlock(Modifier.size(width = PosterWidth, height = PosterHeight), RoundedCornerShape(12.dp)) }
         }
     }
 }
 
-/** An empty Library: say what to do on the Server, and offer to look again or switch Server. */
 @Composable
 private fun EmptyLibrary(
+    navActions: TopNavActions,
+    serverName: String?,
     onCheckAgain: () -> Unit,
     onSwitchServer: () -> Unit,
     updateState: TvAppUpdateState,
@@ -511,14 +501,9 @@ private fun EmptyLibrary(
     val checkAgain = remember { FocusRequester() }
     LaunchedEffect(Unit) { checkAgain.requestFocusIfShown() }
     Box(Modifier.fillMaxSize()) {
-        // A faint amber glow so the empty screen still feels like MyTvFlix.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(Accent.copy(alpha = 0.12f), Background), radius = 900f),
-            ),
-        )
+        CinemaAmbientBackground()
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = ScreenEdge).padding(top = 24.dp)) { Wordmark(height = 30.dp) }
+            CinemaTopBar(active = NavDestination.Home, actions = navActions, serverName = serverName)
             UpdateBanner(
                 updateState,
                 updateActions,

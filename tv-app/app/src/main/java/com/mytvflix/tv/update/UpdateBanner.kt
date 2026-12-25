@@ -28,12 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.mytvflix.tv.ui.Accent
+import com.mytvflix.tv.ui.Crimson
+import com.mytvflix.tv.ui.GlassSurfaceDense
 import com.mytvflix.tv.ui.OnBackground
 import com.mytvflix.tv.ui.PrimaryButton
 import com.mytvflix.tv.ui.SecondaryButton
 import com.mytvflix.tv.ui.Soft
-import com.mytvflix.tv.ui.SurfaceColor
 import com.mytvflix.tv.ui.requestFocusIfShown
+import androidx.compose.ui.graphics.Brush
 
 /** What the update banner's buttons do. */
 class UpdateActions(
@@ -90,15 +92,15 @@ fun UpdateBanner(
         else -> Unit
     }
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
             .fillMaxWidth()
-            .background(SurfaceColor.copy(alpha = 0.92f), shape)
-            .border(BorderStroke(1.dp, Accent.copy(alpha = 0.45f)), shape)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .background(GlassSurfaceDense, shape)
+            .border(BorderStroke(1.2.dp, Accent.copy(alpha = 0.55f)), shape)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
     ) {
         when (updateState) {
             is TvAppUpdateState.Available -> {
@@ -163,7 +165,7 @@ fun UpdateBanner(
                                 Modifier
                                     .fillMaxWidth(progress)
                                     .fillMaxHeight()
-                                    .background(Accent, RoundedCornerShape(2.dp)),
+                                    .background(Brush.horizontalGradient(listOf(Crimson, Accent)), RoundedCornerShape(2.dp)),
                             )
                         }
                     }

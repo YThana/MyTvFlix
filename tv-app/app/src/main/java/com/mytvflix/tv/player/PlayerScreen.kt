@@ -2,8 +2,14 @@
 
 package com.mytvflix.tv.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -21,6 +27,13 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import com.mytvflix.tv.ui.Inter
+import com.mytvflix.tv.ui.GlassBorder
+import com.mytvflix.tv.ui.GlassFill
+import com.mytvflix.tv.ui.GlassMetaPill
+import com.mytvflix.tv.ui.GlassRaised
+import com.mytvflix.tv.ui.GlassSurface
+import com.mytvflix.tv.ui.GlassSurfaceDense
+import com.mytvflix.tv.ui.PlayIcon
 import com.mytvflix.tv.ui.RaisedColor
 import com.mytvflix.tv.ui.Soft
 import android.view.LayoutInflater
@@ -310,6 +323,15 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
                     setControllerVisibilityListener(
                         PlayerView.ControllerVisibilityListener { visibility ->
                             controlsShown = visibility == View.VISIBLE
+                            // Smooth fade-in when the floating HUD appears; disabling Media3's built-in
+                            // two-stage slide animation prevents the card from being cut in half on hide.
+                            if (visibility == View.VISIBLE) {
+                                findViewById<View>(androidx.media3.ui.R.id.exo_controller)?.let { ctrl ->
+                                    ctrl.animate().cancel()
+                                    ctrl.alpha = 0f
+                                    ctrl.animate().alpha(1f).setDuration(180L).start()
+                                }
+                            }
                             val overlayShown = menu != null || state.error != null || state.nextEpisode != null || state.creditsPrompt != null
                             if (visibility != View.VISIBLE && !overlayShown && !hasFocus()) requestFocus()
                         },
@@ -327,6 +349,18 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
                 }.let { SeekKeysLayout(ctx, it).apply { onOkWithControlsHidden = skipIntro } }
             },
         )
+
+        AnimatedVisibility(
+            visible = controlsShown && menu == null && state.error == null,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(120)),
+        ) {
+            CinemaPlayerHeader(
+                title = viewModel.playback.title,
+                subtitle = viewModel.playback.subtitle,
+                quality = viewModel.version.qualityBadge,
+            )
+        }
 
         when (menu) {
             PlayerMenu.Episodes -> EpisodesPanel(
@@ -420,53 +454,113 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
 }
 
 /**
- * Skip intro in the bottom corner while the Intro plays. With the controls hidden it is lit up, as
- * focused, and OK skips the Intro ([SeekKeysLayout.onOkWithControlsHidden]); with them shown it sits
- * above them, dimmed, while OK works the controls.
+ * Top-left cinema header over a gentle top scrim while controls are shown: Title, Episode/Year
+ * subtitle, and frosted quality badge ("1080p · HEVC").
  */
 @Composable
-private fun SkipIntroButton(okSkips: Boolean, controlsShown: Boolean) {
+private fun CinemaPlayerHeader(title: String?, subtitle: String?, quality: String?) {
+    if (title == null && subtitle == null && quality == null) return
     Box(
-        modifier = Modifier.fillMaxSize().padding(end = 48.dp, bottom = if (controlsShown) 150.dp else 48.dp),
-        contentAlignment = Alignment.BottomEnd,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to Background.copy(alpha = 0.78f),
+                    0.7f to Background.copy(alpha = 0.25f),
+                    1f to Color.Transparent,
+                ),
+            )
+            .padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 28.dp),
     ) {
-        Text(
-            "Skip intro",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (okSkips) Background else OnBackground,
-            modifier = Modifier
-                .background(if (okSkips) Accent else SurfaceColor.copy(alpha = 0.85f), RoundedCornerShape(50))
-                .padding(horizontal = 28.dp, vertical = 12.dp),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            title?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = OnBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (subtitle != null || quality != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    subtitle?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Soft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    quality?.let { GlassMetaPill(it, textColor = Soft) }
+                }
+            }
+        }
     }
 }
 
 /**
- * "Next episode in 10 seconds" in the bottom corner, with Play now focused so OK plays it at once, and
- * Cancel beside it; Back cancels too.
+ * Skip intro in the bottom corner while the Intro plays. With the controls hidden it is glowing
+ * amber and OK skips the Intro; with them shown it floats cleanly above the transport card.
+ */
+@Composable
+private fun SkipIntroButton(okSkips: Boolean, controlsShown: Boolean) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(end = 36.dp, bottom = if (controlsShown) 168.dp else 44.dp),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .background(if (okSkips) Accent else GlassSurfaceDense, shape)
+                .border(BorderStroke(1.5.dp, if (okSkips) Accent else GlassBorder), shape)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+        ) {
+            PlayIcon(color = if (okSkips) Background else Accent, size = 13.dp)
+            Text(
+                "Skip intro",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (okSkips) Background else OnBackground,
+            )
+        }
+    }
+}
+
+/**
+ * "Next episode in 10 seconds" in the bottom corner: frosted dark-glass card with Play now focused.
  */
 @Composable
 private fun NextEpisodeOverlay(countdown: NextEpisodeCountdown, onPlayNow: () -> Unit, onCancel: () -> Unit) {
     val playNow = remember { FocusRequester() }
     LaunchedEffect(Unit) { playNow.requestFocusIfShown() }
     BackHandler(onBack = onCancel)
-    Box(modifier = Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomEnd) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(modifier = Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.BottomEnd) {
         Column(
             modifier = Modifier
                 .width(420.dp)
-                .background(SurfaceColor.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                .background(GlassSurfaceDense, shape)
+                .border(BorderStroke(1.dp, GlassBorder), shape)
                 .padding(24.dp),
         ) {
             Text(countdown.message, style = MaterialTheme.typography.titleLarge, color = OnBackground)
             Text(
                 "S${countdown.episode.season} · E${countdown.episode.episode}  ${countdown.episode.displayName}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
+                color = Soft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.keepDpadFocusInside()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.keepDpadFocusInside()) {
                 PrimaryButton(onClick = onPlayNow, modifier = Modifier.focusRequester(playNow)) { PlayLabel("Play now") }
                 SecondaryButton("Cancel", onClick = onCancel)
             }
@@ -475,10 +569,7 @@ private fun NextEpisodeOverlay(countdown: NextEpisodeCountdown, onPlayNow: () ->
 }
 
 /**
- * Corner panel shown when an Episode's Credits start:
- * - Without a Post-credits scene: "Next episode in 10 seconds", with Next episode (focused) and Watch credits.
- * - With a Post-credits scene: "There's a scene after the credits" (no countdown), with Skip to scene
- *   (focused), Next episode (when there is one) and Watch credits. Back dismisses it too.
+ * Corner frosted-glass panel shown when an Episode's Credits start (with or without Post-credits scene).
  */
 @Composable
 private fun CreditsOverlay(
@@ -490,11 +581,13 @@ private fun CreditsOverlay(
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(prompt.postCreditsScene) { primaryFocus.requestFocusIfShown() }
     BackHandler(onBack = onWatchCredits)
-    Box(modifier = Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomEnd) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(modifier = Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.BottomEnd) {
         Column(
             modifier = Modifier
                 .widthIn(min = 420.dp)
-                .background(SurfaceColor.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                .background(GlassSurfaceDense, shape)
+                .border(BorderStroke(1.dp, GlassBorder), shape)
                 .padding(24.dp),
         ) {
             Text(prompt.message, style = MaterialTheme.typography.titleLarge, color = OnBackground)
@@ -503,16 +596,16 @@ private fun CreditsOverlay(
                 Text(
                     if (prompt.postCreditsScene) "Next: $label" else label,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
+                    color = Soft,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                    modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
                 )
-            } ?: Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.keepDpadFocusInside()) {
+            } ?: Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.keepDpadFocusInside()) {
                 if (prompt.postCreditsScene) {
                     PrimaryButton(onClick = onSkipToScene, modifier = Modifier.focusRequester(primaryFocus)) {
-                        Text("Skip to scene", style = MaterialTheme.typography.titleSmall)
+                        Text("Skip to scene", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
                     }
                     if (prompt.episode != null) {
                         SecondaryButton("Next episode", onClick = onNextEpisode)
@@ -531,9 +624,8 @@ private fun CreditsOverlay(
 
 private data class MenuEntry(val label: String, val selected: Boolean, val enabled: Boolean)
 
-/** The Subtitles and Audio panels, as designed: a narrow dark panel on the right, the picture playing on beside it. */
-private val TrackPanelWidth = 280.dp
-private val TrackPanelColor = Color(0xF514181E)
+/** Floating frosted-glass right-hand drawer for Subtitles and Audio, inset cleanly from screen edges. */
+private val TrackPanelWidth = 308.dp
 
 @Composable
 private fun TrackMenuPanel(
@@ -545,34 +637,38 @@ private fun TrackMenuPanel(
     val focus = remember { FocusRequester() }
     val focusIndex = options.indexOfFirst { it.selected }.coerceAtLeast(0)
     LaunchedEffect(menu) { if (options.isNotEmpty()) focus.requestFocus() }
+    val drawerShape = RoundedCornerShape(20.dp)
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(top = 22.dp, bottom = 22.dp, end = 22.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
         Column(
             modifier = Modifier
                 .keepDpadFocusInside()
                 .fillMaxHeight()
                 .width(TrackPanelWidth)
-                .background(TrackPanelColor)
-                .padding(top = 32.dp, start = 20.dp, end = 20.dp),
+                .background(GlassSurfaceDense, drawerShape)
+                .border(BorderStroke(1.dp, GlassBorder), drawerShape)
+                .padding(top = 26.dp, start = 18.dp, end = 18.dp),
         ) {
             Text(
                 menu.title,
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 26.sp),
                 color = OnBackground,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(start = 6.dp),
             )
             if (options.isEmpty()) {
                 Text(
                     if (menu == PlayerMenu.Subtitles) "No subtitles to choose from." else "No audio tracks to choose from.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
-                    modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+                    modifier = Modifier.padding(start = 6.dp, top = 12.dp),
                 )
             }
-            // Room around the list so a focused option's ring isn't cut off.
             LazyColumn(
-                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(options) { i, option ->
                     PanelRow(
@@ -594,8 +690,8 @@ private fun TrackMenuPanel(
 }
 
 /**
- * One row of a track panel: no background until focused, then raised with the amber ring. [trailing]
- * goes at the end (a tick on the chosen track, or a style's current value).
+ * One rounded dark-glass tile inside a track drawer: subtle glass fill unfocused, raised glass
+ * with warm amber ring when focused.
  */
 @Composable
 private fun PanelRow(
@@ -605,28 +701,32 @@ private fun PanelRow(
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(10.dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(38.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        modifier = modifier.fillMaxWidth().height(42.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
+            containerColor = GlassFill,
             contentColor = OnBackground,
-            focusedContainerColor = RaisedColor,
+            focusedContainerColor = GlassRaised,
             focusedContentColor = OnBackground,
-            pressedContainerColor = RaisedColor,
+            pressedContainerColor = GlassRaised,
             pressedContentColor = OnBackground,
             disabledContainerColor = Color.Transparent,
             disabledContentColor = Muted,
         ),
-        border = ClickableSurfaceDefaults.border(focusedBorder = PanelFocusRing),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, GlassBorder), shape = shape),
+            focusedBorder = PanelFocusRing,
+        ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         ) {
             Text(
                 label,
@@ -640,31 +740,35 @@ private fun PanelRow(
     }
 }
 
-/** A plain button in a track panel (Earlier, Later, Reset): raised, with the amber ring when focused. */
+/** A frosted-glass pill button in a track drawer (Earlier, Later, Reset). */
 @Composable
 private fun PanelButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = OnBackground) {
+    val shape = RoundedCornerShape(50)
     Surface(
         onClick = onClick,
-        modifier = modifier.height(32.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        modifier = modifier.height(34.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = RaisedColor,
+            containerColor = GlassFill,
             contentColor = color,
-            focusedContainerColor = RaisedColor,
+            focusedContainerColor = GlassRaised,
             focusedContentColor = OnBackground,
-            pressedContainerColor = RaisedColor,
-            pressedContentColor = OnBackground,
+            pressedContainerColor = Accent,
+            pressedContentColor = Background,
         ),
-        border = ClickableSurfaceDefaults.border(focusedBorder = PanelFocusRing),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, GlassBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Accent), shape = shape),
+        ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp))
+        Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
         }
     }
 }
 
-private val PanelFocusRing = Border(BorderStroke(2.5.dp, Accent), shape = RoundedCornerShape(8.dp))
+private val PanelFocusRing = Border(BorderStroke(2.dp, Accent), shape = RoundedCornerShape(10.dp))
 private val PanelTextStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 14.sp)
 
 /** The tick beside the chosen track. */
@@ -681,32 +785,28 @@ private fun CheckIcon(color: Color) {
     }
 }
 
-/** A small grey heading inside a track panel (TIMING, STYLE). */
+/** A small grey heading inside a track drawer (TIMING, STYLE). */
 @Composable
 private fun PanelHeading(text: String) {
-    Text(text, style = EyebrowStyle.copy(fontSize = 11.sp), color = Muted, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
+    Text(text, style = EyebrowStyle.copy(fontSize = 11.sp), color = Muted, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp))
 }
 
-/**
- * Timing, under the subtitle tracks: Earlier and Later move the subtitles 0.1 s a press while the video
- * plays on, Reset puts them back as in the file. The panel stays open so the viewer can keep adjusting.
- */
 @Composable
 private fun SubtitleTimingControls(value: String, label: String, onEarlier: () -> Unit, onLater: () -> Unit, onReset: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PanelHeading("TIMING")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth()) { PanelHeading("TIMING") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             PanelButton("Earlier", onClick = onEarlier, modifier = Modifier.weight(1f))
             Text(
                 value,
                 style = PanelTextStyle.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 color = OnBackground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(60.dp).semantics { contentDescription = label },
+                modifier = Modifier.width(62.dp).semantics { contentDescription = label },
             )
             PanelButton("Later", onClick = onLater, modifier = Modifier.weight(1f))
         }
-        PanelButton("Reset", onClick = onReset, color = Soft, modifier = Modifier.fillMaxWidth())
+        PanelButton("Reset", onClick = onReset, color = Soft, modifier = Modifier.width(96.dp))
     }
 }
 
@@ -773,14 +873,19 @@ private fun EpisodesPanel(list: EpisodeList?, onSeason: (Int) -> Unit, onPick: (
     val tryAgainFocus = remember { FocusRequester() }
     LaunchedEffect(list?.unreachable) { if (list?.unreachable == true) tryAgainFocus.requestFocusIfShown() }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+    val drawerShape = RoundedCornerShape(20.dp)
+    Box(
+        modifier = Modifier.fillMaxSize().padding(top = 22.dp, bottom = 22.dp, end = 22.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
         Column(
             modifier = Modifier
                 .keepDpadFocusInside()
                 .fillMaxHeight()
-                .width(620.dp)
-                .background(SurfaceColor.copy(alpha = 0.95f))
-                .padding(top = 32.dp),
+                .width(580.dp)
+                .background(GlassSurfaceDense, drawerShape)
+                .border(BorderStroke(1.dp, GlassBorder), drawerShape)
+                .padding(top = 26.dp),
         ) {
             Text(
                 PlayerMenu.Episodes.title,
@@ -873,17 +978,21 @@ private fun PanelSeasonPicker(seasons: List<SeasonSummary>, selected: Int, onSel
 /** One Episode in the panel: thumbnail (with ✓ and Watch Progress), number and name, and "Playing" or its running time. */
 @Composable
 private fun PanelEpisode(episode: Episode, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (playing) Accent.copy(alpha = 0.10f) else Color.Transparent,
+            containerColor = if (playing) Accent.copy(alpha = 0.14f) else GlassFill,
             contentColor = OnBackground,
-            focusedContainerColor = Accent.copy(alpha = 0.18f),
+            focusedContainerColor = GlassRaised,
             focusedContentColor = OnBackground,
         ),
-        border = ClickableSurfaceDefaults.border(focusedBorder = FocusBorder),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, if (playing) Accent.copy(alpha = 0.45f) else GlassBorder), shape = shape),
+            focusedBorder = FocusBorder,
+        ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
