@@ -26,14 +26,15 @@ No pendrive, no copying, no account.
 
 ## What it does
 
-<img src="website/assets/screens/tv-home.jpg" alt="The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters" width="100%">
+<img src="website/assets/screens/tv-home.jpg" alt="The TV App's Home screen: a featured Movie with its description, Play and More info, the top bar with Home, Search, Movies, Series and the Server's name, and Continue Watching" width="100%">
 
-<img src="website/assets/screens/tv-series.jpg" alt="A Series page on the TV: Season 1 and its Episodes with thumbnails and descriptions" width="49%"> <img src="website/assets/screens/tv-playing.jpg" alt="Playing a film on the TV, with the controls, the timeline and a subtitle line" width="49%">
+<img src="website/assets/screens/tv-series.jpg" alt="A Series page on the TV: Season 1 and its Episodes with thumbnails and descriptions" width="49%"> <img src="website/assets/screens/tv-playing.jpg" alt="Playing a film on the TV, with its title, the timeline and the controls" width="49%">
 
 - 🎬 **Looks like a streaming app.** Posters, descriptions, **Continue Watching** and Series by Season, for the movies and series already on your computer.
 - ▶️ **Picks up where you stopped**, on any TV in the house. **Skip intro** jumps past opening titles, and **Next episode** starts when closing credits begin — with **Skip to scene** so you never miss a post-credits scene.
 - 💬 **Subtitles your way.** Built into the video or a `.srt` file. Fix their timing, and choose their size and colour.
 - 🎙️ **Voice search.** Say a title instead of typing it.
+- 🖥️ **A live monitor in your terminal.** `mytvflix` shows your Library, your TVs and the log as they change.
 - 🔒 **Stays at home.** Your videos never leave your computer and are never converted. There are no accounts and no tracking.
 
 ## What you need
@@ -54,6 +55,8 @@ The [**step-by-step guide**](https://ythana.github.io/MyTvFlix/) walks through e
 npm install -g --allow-scripts=ffmpeg-static mytvflix
 mytvflix
 ```
+
+<img src="website/assets/screens/terminal-monitor.png" alt="The live monitor in a terminal: Running, the TV App address, the Library with a scan in progress, two TVs, two Media Folders and the log" width="620">
 
 If the Mac asks whether Terminal may find devices on your local network, select **Allow**.
 

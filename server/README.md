@@ -2,7 +2,7 @@
 
 Watch the Movies and Series on your computer on your Google TV, over the home Wi-Fi. No pendrive, no copying, no account.
 
-![The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
+![The TV App's Home screen: a featured Movie with its description, Play and More info, the top bar with Home, Search, Movies, Series and the Server's name, and Continue Watching](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
 
 [▶ **Watch the product film**](https://ythana.github.io/MyTvFlix/#film) (1:21, narrated, with captions)
 

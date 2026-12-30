@@ -75,6 +75,7 @@ Library: 6 Movies, 1 Series, 3 Episodes</pre></div>
 
   <h2 id="monitor">mytvflix monitor</h2>
   <p>Shows the running Server live, full screen in the terminal: the TV App address, the Library, the TVs seen, the Media Folders and the log. It also says when a TV asks to be allowed. Use it when the Server runs in the background. Closing it leaves the Server running.</p>
+  <figure><img src="assets/screens/terminal-monitor.png" alt="The live monitor in a terminal: the MyTvFlix logo, Running, the TV App address, the Library with a scan at 31 of 48 files, two TVs, two Media Folders and the log" width="2004" height="1168" loading="lazy"></figure>
   <table>
     <tr><th>Key</th><th>What it does</th></tr>
     <tr><td><kbd>o</kbd></td><td>Opens the settings page</td></tr>
@@ -109,7 +110,9 @@ Start at login is off. Turn it on with: mytvflix autostart on</pre></div>
 <span class="ok">✓</span> Keep awake: This computer stays awake while the TV plays.
 <span class="warn">!</span> Start at login: Off: after a restart, the Server must be started by hand.
     Fix: mytvflix autostart on</pre></div>
-  <p>It exits with code 1 when a check that must pass fails. <code>--json</code> prints the checks as JSON.</p>
+  <p>In the live monitor, <kbd>d</kbd> shows the same checks:</p>
+  <figure><img src="assets/screens/terminal-doctor.png" alt="The Doctor in the live monitor: a list of checks with green ticks, and two warnings with how to fix them" width="2004" height="1128" loading="lazy"></figure>
+  <p><code>mytvflix doctor</code> exits with code 1 when a check that must pass fails. <code>--json</code> prints the checks as JSON.</p>
 
   <h2 id="tv">mytvflix tv</h2>
   <p>Installs or updates the TV App on a Google TV, over the Wi-Fi, with Android's <code>adb</code> tool. The <a href="tv-app.html">TV App page</a> has the steps on the TV.</p>
