@@ -42,9 +42,17 @@ export class Paint {
   }
 }
 
+// Not stripVTControlCharacters: on Node 22 it also takes the text between a colour code and a later bell.
+const TITLE_CODES = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
+const COLOUR_AND_CURSOR_CODES = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g;
+
 /** Text from elsewhere (file names, a TV's name, the log) with nothing in it that could control the terminal. */
 export function plain(text: string): string {
-  return stripVTControlCharacters(text).replace(/\t/g, " ").replace(/[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+  return text
+    .replace(TITLE_CODES, "")
+    .replace(COLOUR_AND_CURSOR_CODES, "")
+    .replace(/\t/g, " ")
+    .replace(/[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });

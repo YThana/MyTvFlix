@@ -115,6 +115,7 @@ describe("text in the terminal", () => {
 
   it("removes control codes", () => {
     expect(plain("a\x1b[31mb\x07\tc")).toBe("ab c");
+    expect(plain("\x1b]0;owned\x07a\x1b]8;;http://x\x1b\\b\u009b2Jc")).toBe("abc");
   });
 });
 
