@@ -2,7 +2,7 @@
 
 Watch the Movies and Series on your computer on your Google TV, over the home Wi-Fi. No pendrive, no copying, no account.
 
-![The TV App's Home screen: a featured Series with its description and See episodes, the top bar with Search, All Movies, All Series and Settings, and a row of posters](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
+![The TV App's Home screen: a featured Movie with its description, Play and More info, the top bar with Home, Search, Movies, Series and the Server's name, and Continue Watching](https://ythana.github.io/MyTvFlix/assets/screens/tv-home.jpg)
 
 [▶ **Watch the product film**](https://ythana.github.io/MyTvFlix/#film) (1:21, narrated, with captions)
 
@@ -33,6 +33,7 @@ Then open `http://localhost:8800` on the same computer (or run `mytvflix open`) 
 mytvflix                  # start the Server here
 mytvflix open             # open settings (starts in the background if needed)
 mytvflix status           # check if running, TV App address and Library counts
+mytvflix monitor          # watch the running Server live in the terminal
 mytvflix autostart on     # start quietly at login (no console window on Windows)
 mytvflix doctor           # check firewall, Wi-Fi, folders and setup issues
 mytvflix tv install       # install the TV App over Wi-Fi (first time)

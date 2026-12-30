@@ -41,7 +41,7 @@ The same help, written for people and with pictures, is at **https://ythana.gith
 **Mac or Linux**
 1. Check Node.js: `node --version` must be 22.13 or newer. If not: the LTS installer from [nodejs.org](https://nodejs.org), or `brew install node` on a Mac.
 2. `npm install -g --allow-scripts=ffmpeg-static mytvflix`
-3. `mytvflix`. It prints `MyTvFlix Server is running.` and the settings address.
+3. `mytvflix`. It fills the terminal with a live monitor that says **Running**, with the TV App and settings addresses (`q` stops the Server). Running it yourself, with no terminal or with `--plain`, it prints `MyTvFlix Server is running.` instead.
 4. **Mac:** if asked whether Terminal may find devices on the local network, select **Allow**.
 
 **Windows**
