@@ -77,6 +77,14 @@ describe("the live monitor", () => {
     expect(screen(view({ runsServer: false }))).toContain("q Close (the Server keeps running)");
   });
 
+  it("shows the keys that answer the question in a narrow window too", () => {
+    for (const columns of [100, 80, 60, 50]) {
+      const question = screen(view({ confirmingStop: true }), columns, 20).split("\n").at(-1);
+
+      expect(question).toMatch(/^ Stop the Server\?.*y Stop {3}n Keep it running$/);
+    }
+  });
+
   it("lets nothing on the Wi-Fi or in a file name control the terminal", () => {
     const evil = "\x1b]0;owned\x07\x1b[2J\u009b31mTV\r\n\u202e";
     const lines = drawMonitor(new Paint(1), view({ data: { tvs: [{ address: "x", name: evil, appVersion: evil, lastSeen: "2026-12-30T11:59:57Z" }], log: [evil], folders: [{ path: evil, available: true }], asking: [{ name: evil, code: "1" }] } }), { columns: 100, rows: 32 });

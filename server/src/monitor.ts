@@ -7,7 +7,7 @@ import type { KeepAwakeStatus } from "./keep-awake.js";
 import { checkLines, connectRows, folderRows, headline, libraryRows, logRows, tvRows } from "./panels.js";
 import type { RecentTv } from "./recent-tvs.js";
 import type { MediaFolderStatus } from "./settings.js";
-import { AMBER, clip, CRIMSON, logo, LOGO_WIDTH, MUTED, Paint, panel, plain, sideBySide, spinnerFrame } from "./term.js";
+import { AMBER, clip, CRIMSON, logo, LOGO_WIDTH, MUTED, Paint, panel, plain, sideBySide, spinnerFrame, widthOf } from "./term.js";
 import { TerminalWriter } from "./terminal-writer.js";
 import { openInBrowser } from "./tray.js";
 
@@ -46,7 +46,7 @@ export function drawMonitor(paint: Paint, view: MonitorView, { columns, rows }: 
   lines.push(...(view.doctor ? doctorPanel(paint, view.doctor, view.tick, columns, left) : serverPanels(paint, view, columns, left)));
   const body = lines.slice(0, Math.max(0, rows - 1));
   while (body.length < rows - 1) body.push("");
-  return [...body, keys(paint, view)].map((line) => clip(line, columns));
+  return [...body, keys(paint, view, columns)].map((line) => clip(line, columns));
 }
 
 function heading(paint: Paint, view: MonitorView, columns: number, rows: number): string[] {
@@ -122,9 +122,14 @@ function lastScroll(lines: number, height: number): number {
   return Math.max(0, lines - (height - 2));
 }
 
-function keys(paint: Paint, { confirmingStop, runsServer, doctor }: MonitorView): string {
+function keys(paint: Paint, { confirmingStop, runsServer, doctor }: MonitorView, columns: number): string {
   const key = (name: string, does: string) => `${paint.bold(paint.fg(AMBER, name))} ${paint.fg(MUTED, does)}`;
-  if (confirmingStop) return ` ${paint.bold("Stop the Server? TVs can't watch until it starts again.")}   ${key("y", "Stop")}   ${key("n", "Keep it running")}`;
+  if (confirmingStop) {
+    const answers = `${key("y", "Stop")}   ${key("n", "Keep it running")}`;
+    const full = ` ${paint.bold("Stop the Server? TVs can't watch until it starts again.")}   ${answers}`;
+    // In a narrow window the keys matter more than the reason.
+    return widthOf(full) <= columns ? full : ` ${paint.bold("Stop the Server?")}   ${answers}`;
+  }
   return ` ${[
     key("o", "Open settings"),
     ...(doctor ? [key("d", "Check again"), key("esc", "Back")] : [key("d", "Doctor")]),
