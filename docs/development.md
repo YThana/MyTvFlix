@@ -23,6 +23,8 @@ npm start
 
 `npm start -- <command>` runs the `mytvflix` command from the repository (`npm start` alone is `mytvflix start`); the [command reference](https://ythana.github.io/MyTvFlix/commands.html) lists them.
 
+In a terminal, `npm start` shows the live monitor (`server/src/monitor.ts`), and the other commands use colours (`server/src/cli-look.ts`). Add `-- --plain` for the log line by line. When the output isn't a terminal, every command prints plain text: tests, scripts and the examples in these docs rely on it, so keep the two apart. The monitor draws from a thread of its own (`server/src/terminal-writer.ts`), because a paused terminal must not stop the Server from streaming.
+
 ### Ports, settings and the data folder
 
 The settings are kept in the Server's database (`library.db` in the data folder, below). They can also be given at start-up, which saves them in the settings: `--media-folder <path>` (repeat it for several, or set `MYTVFLIX_MEDIA_FOLDER`) and `--tmdb-key <key>` (or `MYTVFLIX_TMDB_KEY`), for example `npm start -- --media-folder ~/Documents/movies`. The settings page port is 8800 (change it with `--settings-port` or `MYTVFLIX_SETTINGS_PORT`).

@@ -8,12 +8,14 @@ import { mkdir, rename, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { format, parseArgs } from "node:util";
 import { autostartFor, backgroundStartCommand } from "./autostart.js";
+import { printFailure, spinner } from "./cli-look.js";
 import { serverState } from "./control.js";
 import { lanAddresses } from "./home-network.js";
 import { realDoctorSystem, runDoctor } from "./doctor.js";
 import { TvAppRelease, tvInstallFor } from "./tv-app-release.js";
 import { systemLock } from "./keep-awake.js";
 import { keepConsoleIn, LogBuffer } from "./log-buffer.js";
+import { canMonitor, openMonitor, readMonitorData, type Monitor } from "./monitor.js";
 import { defaultDataFolder, loadServerId } from "./server-id.js";
 import { DEFAULT_SETTINGS_PORT, SERVER_VERSION, startServer, type RunningServer } from "./server.js";
 import { openInBrowser, startTray, trayIconPath, type Tray } from "./tray.js";
@@ -34,13 +36,18 @@ export const START_OPTIONS = {
   background: { type: "boolean" },
   "open-settings": { type: "boolean" },
   "keep-awake": { type: "boolean" },
+  plain: { type: "boolean" },
 } as const;
 
 export const START_USAGE = `Usage: mytvflix start [--media-folder <path>]... [--port <port>] [--settings-port <port>]
                       [--data-folder <path>] [--tmdb-key <key>] [--background] [--open-settings]
+                      [--plain]
 
 Runs the MyTvFlix Server here until it is stopped (Ctrl+C, or mytvflix stop). From the
 repository, the same is: npm start -- [options]
+
+In a terminal it shows the live monitor: the TV App address, the Library, the TVs and what the
+Server does, as it happens (o opens the settings, d runs the Doctor, q stops the Server).
 
 Media Folders and the TMDB key are set on the settings page (http://localhost:${DEFAULT_SETTINGS_PORT}).
 Given here, they are saved in the settings too.
@@ -58,10 +65,12 @@ Given here, they are saved in the settings too.
   --open-settings         Open the settings page in the browser once started (or, if the
                           Server is already running, open its settings page)
   --no-keep-awake         Let the computer sleep while the TV plays (saved in the settings;
-                          --keep-awake turns keeping it awake back on, which is the default)`;
+                          --keep-awake turns keeping it awake back on, which is the default)
+  --plain                 Print the Server's log line by line instead of the live monitor
+                          (as when the output isn't a terminal)`;
 
 function fail(message: string): never {
-  console.error(`${message}\n\n${START_USAGE}`);
+  printFailure(message, START_USAGE);
   process.exit(1);
 }
 
@@ -72,7 +81,10 @@ export async function start(args: string[]): Promise<void> {
   const dataFolder = resolve(values["data-folder"] || process.env.MYTVFLIX_DATA_FOLDER || defaultDataFolder());
   if (values.background) await logToFile(join(dataFolder, "server.log"));
   const log = new LogBuffer();
-  keepConsoleIn(log); // for the dashboard's Log section, wherever else the log goes
+  // The live monitor needs the terminal to itself: the log then goes to its Activity panel.
+  const live = !values.background && !values.plain && canMonitor();
+  let printLog = true;
+  keepConsoleIn(log, () => printLog); // for the dashboard's Log section, wherever else the log goes
 
   const mediaFolderArgs = values["media-folder"] ?? (process.env.MYTVFLIX_MEDIA_FOLDER ? [process.env.MYTVFLIX_MEDIA_FOLDER] : []);
   const mediaFolders = mediaFolderArgs.map((folder) => resolve(folder));
@@ -100,6 +112,8 @@ export async function start(args: string[]): Promise<void> {
   let showUpdateInTray = (_version: string) => {};
   const how = updateHow();
   const tvAppRelease = new TvAppRelease({ version: SERVER_VERSION, cacheFolder: join(dataFolder, "tv-app") });
+  const stopSpinner = live ? spinner("Starting the MyTvFlix Server…") : () => {};
+  printLog = !live;
   const server: RunningServer = await startServer({
     onQuit: () => stop(),
     log,
@@ -126,7 +140,8 @@ export async function start(args: string[]): Promise<void> {
     id,
     announce: true,
     tmdbKey,
-  }).catch(async (error: unknown) => {
+  }).finally(stopSpinner).catch(async (error: unknown) => {
+    printLog = true;
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "EADDRINUSE" && values.background) {
       // Most likely the Server is already running (started at login, then again from the Start menu).
@@ -139,7 +154,7 @@ export async function start(args: string[]): Promise<void> {
       if (existing.state === "running") {
         fail(
           `A MyTvFlix Server is already running (process ${existing.status.server.pid}). ` +
-            "Stop it first with `mytvflix stop`, or run `mytvflix open` to open its settings page.",
+            "Stop it first with `mytvflix stop`, watch it with `mytvflix monitor`, or run `mytvflix open` to open its settings page.",
         );
       }
       fail(`A port is already in use (${(error as Error).message}). Choose others with --port and --settings-port.`);
@@ -167,10 +182,13 @@ export async function start(args: string[]): Promise<void> {
   console.log(`Video list: http://${addresses[0] ?? "127.0.0.1"}:${server.port}/v1/versions`);
 
   let tray: Tray | undefined;
+  let monitor: Monitor | undefined;
   let stopping = false;
   stop = () => {
     if (stopping) return;
     stopping = true;
+    monitor?.close();
+    printLog = true;
     console.log("Stopping the MyTvFlix Server.");
     // Exit promptly even if mDNS goodbye or the Windows tray helper takes too long to close.
     const forceExit = setTimeout(() => process.exit(0), 5_000);
@@ -205,6 +223,23 @@ export async function start(args: string[]): Promise<void> {
   if (values["open-settings"]) openInBrowser(settingsUrl);
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stop);
+
+  if (!live) return;
+  const data = await readMonitorData(server.settingsPort).catch(() => undefined);
+  if (stopping) return;
+  if (!data) {
+    printLog = true;
+    for (const line of log.recent()) console.log(line);
+    return;
+  }
+  // An unexpected error must stay readable, not go with the monitor's screen.
+  process.once("uncaughtException", (error) => {
+    monitor?.close();
+    printLog = true;
+    console.error(error);
+    process.exit(1);
+  });
+  monitor = openMonitor({ data, settingsPort: server.settingsPort, runsServer: true, onQuit: stop });
 }
 
 /** Start options that make a Server started at login the same as this one: a data folder or ports other than the defaults. */

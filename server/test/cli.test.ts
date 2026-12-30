@@ -145,7 +145,7 @@ describe("mytvflix: help and version", { timeout: 60_000 }, () => {
     const { code, out } = await mytvflix(["help"]);
 
     expect(code).toBe(0);
-    for (const command of ["start", "status", "stop", "open", "help"]) expect(out).toMatch(new RegExp(`^  ${command} `, "m"));
+    for (const command of ["start", "status", "monitor", "stop", "open", "help"]) expect(out).toMatch(new RegExp(`^  ${command} `, "m"));
   });
 
   it("explains each command, asked either way", async () => {
@@ -166,6 +166,27 @@ describe("mytvflix: help and version", { timeout: 60_000 }, () => {
     expect(command.err).toContain("Usage: mytvflix");
     expect(option.code).toBe(2);
     expect(option.err).toContain("Usage: mytvflix status");
+  });
+});
+
+describe("mytvflix, not in a terminal", { timeout: 60_000 }, () => {
+  it("prints plain text: no colours, and the log instead of the live monitor", async () => {
+    const server = await startForeground(["--port", "0"]);
+    let log = "";
+    server.stdout!.on("data", (chunk: Buffer) => (log += chunk));
+
+    const outputs = [await mytvflix(["help"]), await mytvflix(["status"]), await mytvflix(["fly"]), await mytvflix(["stop"])];
+
+    for (const { out, err } of outputs) expect(out + err).not.toContain("\x1b");
+    await expect.poll(() => log).toContain("Stopping the MyTvFlix Server.");
+    expect(log).not.toContain("\x1b");
+  });
+
+  it("says that the monitor needs a terminal, with exit code 1", async () => {
+    const { code, err } = await mytvflix(["monitor"]);
+
+    expect(code).toBe(1);
+    expect(err).toContain("The live monitor needs a terminal. For the same as text: mytvflix status");
   });
 });
 

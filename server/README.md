@@ -33,6 +33,7 @@ Then open `http://localhost:8800` on the same computer (or run `mytvflix open`) 
 mytvflix                  # start the Server here
 mytvflix open             # open settings (starts in the background if needed)
 mytvflix status           # check if running, TV App address and Library counts
+mytvflix monitor          # watch the running Server live in the terminal
 mytvflix autostart on     # start quietly at login (no console window on Windows)
 mytvflix doctor           # check firewall, Wi-Fi, folders and setup issues
 mytvflix tv install       # install the TV App over Wi-Fi (first time)

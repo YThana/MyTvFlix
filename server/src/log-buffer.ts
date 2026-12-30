@@ -20,13 +20,16 @@ export class LogBuffer {
   }
 }
 
-/** From now on, everything logged with console.log/info/warn/error is also kept in the buffer (with the time). */
-export function keepConsoleIn(buffer: LogBuffer): void {
+/**
+ * From now on, everything logged with console.log/info/warn/error is also kept in the buffer (with
+ * the time). While [alsoPrint] says no (the live monitor has the terminal), it is only kept there.
+ */
+export function keepConsoleIn(buffer: LogBuffer, alsoPrint: () => boolean = () => true): void {
   for (const method of ["log", "info", "warn", "error"] as const) {
     const original = console[method];
     console[method] = (...args: unknown[]) => {
       buffer.add(`${new Date().toISOString()} ${format(...args)}`);
-      original(...args);
+      if (alsoPrint()) original(...args);
     };
   }
 }

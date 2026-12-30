@@ -66,15 +66,15 @@
       <div class="code"><pre><code>mytvflix</code></pre></div>
       <p class="muted"><code>--allow-scripts=ffmpeg-static</code> lets npm download ffmpeg, which the Server uses to read your videos and take pictures from them. It never converts anything.</p>
       <div class="code terminal"><p class="terminal-title">Terminal</p><pre><span class="prompt">$ </span>mytvflix
-MyTvFlix Server is running.
-Settings: http://localhost:8800 (opens only on this computer)
-No Media Folders yet: open http://localhost:8800 in this computer's browser to add one.
-Announced on the home Wi-Fi as "Living-room-Mac" (_mytvflix._tcp), so the TV App finds it by itself.
-TV App address: http://192.168.1.8:8801</pre></div>
+● Running  ·  Living-room-Mac  ·  v0.1.0  ·  process 8601
+
+TV App    http://192.168.1.8:8801
+Settings  http://localhost:8800
+Media Folders  None yet: press o to add one</pre></div>
       <div class="note"><p><strong>"Allow Terminal to find devices on local networks?"</strong> If your Mac asks this, select <strong>Allow</strong>. Without it, the TV can't find the Server. You can change it later in System Settings → Privacy &amp; Security → Local Network.</p></div>
       <figure class="illustration"><img src="assets/illustrations/mac-local-network.svg" alt="The Mac asks: Allow “Terminal” to find devices on local networks? Select Allow." width="720" loading="lazy"></figure>
       <p class="muted">Just want to try it first? <code>npx --allow-scripts=ffmpeg-static mytvflix</code> runs it without installing. Install it as above to keep using it, so that start at login (step 5) keeps working.</p>
-      <p class="check"><span><b>Done when</b> Terminal says <em>MyTvFlix Server is running.</em></span></p>
+      <p class="check"><span><b>Done when</b> Terminal shows MyTvFlix with a green <em>Running</em>. Leave this window open for now.</span></p>
     </li>
 
     <li>
