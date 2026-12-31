@@ -1,13 +1,14 @@
 // The live monitor: the Server full screen in the terminal, following what it does. `mytvflix start`
 // shows it around the Server it runs, and `mytvflix monitor` around one already running. Like the
 // other commands, it learns everything from the Server's settings port (see control.ts and ADR 0006).
-import { serverState, settingsUrl, type RunningStatus } from "./control.js";
+import { allowedBrowsers, inviteBrowser, serverState, settingsUrl, type Invitation, type RunningStatus } from "./control.js";
 import type { CheckResult } from "./doctor.js";
 import type { KeepAwakeStatus } from "./keep-awake.js";
 import { checkLines, connectRows, folderRows, headline, libraryRows, logRows, tvRows } from "./panels.js";
+import { qrLines } from "./qr-code.js";
 import type { RecentTv } from "./recent-tvs.js";
 import type { MediaFolderStatus } from "./settings.js";
-import { AMBER, clip, CRIMSON, logo, LOGO_WIDTH, MUTED, Paint, panel, plain, sideBySide, spinnerFrame, widthOf } from "./term.js";
+import { AMBER, clip, CRIMSON, GREEN, logo, LOGO_WIDTH, MUTED, Paint, panel, plain, sideBySide, spinnerFrame, widthOf, wrap } from "./term.js";
 import { TerminalWriter } from "./terminal-writer.js";
 import { openInBrowser } from "./tray.js";
 
@@ -16,8 +17,10 @@ export type MonitorData = {
   tvs: RecentTv[];
   log: string[];
   folders: MediaFolderStatus[];
-  /** TVs waiting to be allowed, while Only approved TVs is on. */
+  /** TVs, phones and tablets waiting to be allowed. */
   asking: { name: string; code: string }[];
+  /** The phones and tablets allowed to use the Web App. */
+  browsers?: { id: string; name: string }[];
   awake?: KeepAwakeStatus;
 };
 
@@ -32,6 +35,8 @@ export type MonitorView = {
   confirmingStop: boolean;
   /** The doctor's checks, once asked for; undefined shows the Server. */
   doctor?: { checks: CheckResult[] | "running" | "failed"; scroll: number };
+  /** The QR code for a phone or tablet, once asked for; `before` is who was allowed then. */
+  phone?: { invitation: Invitation | "asking" | { failed: string }; before: string[] };
   /** Counts the pictures drawn, for what moves. */
   tick: number;
   /** The column the logo's gleam has reached, while it passes. */
@@ -43,14 +48,18 @@ export type MonitorView = {
 export function drawMonitor(paint: Paint, view: MonitorView, { columns, rows }: { columns: number; rows: number }): string[] {
   const lines = heading(paint, view, columns, rows);
   const left = heightBelow(lines, rows);
-  lines.push(...(view.doctor ? doctorPanel(paint, view.doctor, view.tick, columns, left) : serverPanels(paint, view, columns, left)));
+  lines.push(...(view.phone
+      ? phonePanel(paint, view, view.phone, columns, left)
+      : view.doctor
+        ? doctorPanel(paint, view.doctor, view.tick, columns, left)
+        : serverPanels(paint, view, columns, left)));
   const body = lines.slice(0, Math.max(0, rows - 1));
   while (body.length < rows - 1) body.push("");
   return [...body, keys(paint, view, columns)].map((line) => clip(line, columns));
 }
 
 function heading(paint: Paint, view: MonitorView, columns: number, rows: number): string[] {
-  const withLogo = columns > LOGO_WIDTH + 1 && rows >= 23;
+  const withLogo = columns > LOGO_WIDTH + 1 && rows >= (view.phone ? 28 : 23); // the QR code needs the height
   return [
     ...(withLogo ? logo(paint, view.shine).map((line) => ` ${line}`) : []),
     ` ${withLogo ? "" : `${paint.bold(paint.fg(AMBER, "▶ MyTvFlix"))}  `}${headline(paint, view.data.status, view.lost)}`,
@@ -77,7 +86,7 @@ function serverPanels(paint: Paint, { data, settingsPort, tick, now }: MonitorVi
   const twoColumns = columns >= 76;
   const leftWidth = twoColumns ? Math.floor(columns / 2) : columns;
   const rightWidth = twoColumns ? columns - leftWidth : columns;
-  const connect = connectRows(paint, data.status, settingsPort, data.awake);
+  const connect = connectRows(paint, data.status, settingsPort, data.awake, `press ${paint.bold(paint.fg(AMBER, "p"))} for a QR code to scan`);
   const library = libraryRows(paint, data.status, rightWidth - 4, tick);
   const listRows = height >= 24 ? 4 : height >= 19 ? 3 : 2;
   const tvs = tvRows(paint, data.tvs, now, listRows);
@@ -90,10 +99,10 @@ function serverPanels(paint: Paint, { data, settingsPort, tick, now }: MonitorVi
       const tall = Math.max(a[1].length, b[1].length) + 2;
       return sideBySide(panel(paint, a[0], a[1], { width: leftWidth, height: tall }), panel(paint, b[0], b[1], { width: rightWidth, height: tall, left: leftWidth + 1 }), leftWidth);
     };
-    blocks.push(pair(["Watch on the TV", connect], ["Library", library]), pair(["TVs", tvs], ["Media Folders", folders]));
+    blocks.push(pair(["Watch", connect], ["Library", library]), pair(["TVs", tvs], ["Media Folders", folders]));
   } else {
     blocks.push(
-      panel(paint, "Watch on the TV", connect, { width: columns }),
+      panel(paint, "Watch", connect, { width: columns }),
       panel(paint, "Library", library, { width: columns }),
       panel(paint, "TVs", tvs, { width: columns }),
       panel(paint, "Media Folders", folders, { width: columns }),
@@ -104,6 +113,30 @@ function serverPanels(paint: Paint, { data, settingsPort, tick, now }: MonitorVi
   const rest = height - lines.length;
   if (rest >= 3) lines.push(...panel(paint, "Activity", logRows(paint, data.log, rest - 2), { width: columns, height: rest }));
   return lines;
+}
+
+function phonePanel(paint: Paint, view: MonitorView, { invitation, before }: NonNullable<MonitorView["phone"]>, columns: number, height: number): string[] {
+  const connected = view.data.browsers?.find((device) => !before.includes(device.id));
+  const show = (rows: string[]) => panel(paint, "Connect a phone or tablet", rows, { width: columns, height, color: AMBER });
+  if (connected) return show([`${paint.fg(GREEN, "✓")} ${paint.bold(plain(connected.name))} is connected: it can watch now.`, "", paint.fg(MUTED, "Press p to connect another one.")]);
+  if (invitation === "asking") return show([`${paint.fg(AMBER, spinnerFrame(view.tick))} Making a QR code…`]);
+  if ("failed" in invitation) return show([paint.fg(CRIMSON, plain(invitation.failed))]);
+  if (Date.parse(invitation.expiresAt) <= view.now) return show([paint.fg(AMBER, "! That QR code ran out. Press p for a new one.")]);
+
+  const code = qrLines(paint, invitation.url);
+  const codeWidth = widthOf(code[0]!);
+  const text = (width: number) =>
+    [
+      paint.bold("Point the camera of your iPad or phone at it."),
+      "It opens MyTvFlix and lets that device in, with no code to type.",
+      "",
+      ...(width > 0 ? ["It must be on this Wi-Fi. The QR code works once, for 10 minutes."] : []),
+    ].flatMap((line) => wrap(line, Math.max(20, width)));
+  const beside = columns - 4 - codeWidth - 2;
+  if (code.length <= height - 2 && beside >= 24) return show(sideBySide(code, ["", ...text(beside)].map((line) => `  ${line}`), codeWidth));
+  const under = text(columns - 4).slice(0, 2);
+  if (code.length + under.length <= height - 2 && codeWidth <= columns - 4) return show([...code, ...under]);
+  return show(["This window is too small for the QR code: make it bigger,", `or open ${plain(invitation.address)} on the device.`]);
 }
 
 function doctorPanel(paint: Paint, { checks, scroll }: NonNullable<MonitorView["doctor"]>, tick: number, columns: number, height: number): string[] {
@@ -122,7 +155,7 @@ function lastScroll(lines: number, height: number): number {
   return Math.max(0, lines - (height - 2));
 }
 
-function keys(paint: Paint, { confirmingStop, runsServer, doctor }: MonitorView, columns: number): string {
+function keys(paint: Paint, { confirmingStop, runsServer, doctor, phone }: MonitorView, columns: number): string {
   const key = (name: string, does: string) => `${paint.bold(paint.fg(AMBER, name))} ${paint.fg(MUTED, does)}`;
   if (confirmingStop) {
     const answers = `${key("y", "Stop")}   ${key("n", "Keep it running")}`;
@@ -132,7 +165,9 @@ function keys(paint: Paint, { confirmingStop, runsServer, doctor }: MonitorView,
   }
   return ` ${[
     key("o", "Open settings"),
-    ...(doctor ? [key("d", "Check again"), key("esc", "Back")] : [key("d", "Doctor")]),
+    key("p", phone ? "New QR code" : "Connect a phone"),
+    ...(doctor && !phone ? [key("d", "Check again")] : [key("d", "Doctor")]),
+    ...(doctor || phone ? [key("esc", "Back")] : []),
     key("q", runsServer ? "Stop the Server" : "Close (the Server keeps running)"),
   ].join("   ")}`;
 }
@@ -205,10 +240,23 @@ export function openMonitor({
 
   const runDoctor = async () => {
     if (view.doctor?.checks === "running") return;
+    view.phone = undefined;
     const asked = (view.doctor = { checks: "running", scroll: 0 } as NonNullable<MonitorView["doctor"]>);
     draw();
     const answer = await getJson<{ checks: CheckResult[] }>(settingsPort, "/api/doctor", 60_000).catch(() => undefined);
     asked.checks = answer?.checks ?? "failed";
+    draw();
+  };
+  const connectPhone = async () => {
+    if (view.phone?.invitation === "asking") return;
+    const asked: NonNullable<MonitorView["phone"]> = (view.phone = { invitation: "asking", before: (view.data.browsers ?? []).map((device) => device.id) });
+    draw();
+    try {
+      asked.before = (await allowedBrowsers(settingsPort)).map((device) => device.id);
+      asked.invitation = await inviteBrowser(settingsPort);
+    } catch (error) {
+      asked.invitation = { failed: (error as Error).message };
+    }
     draw();
   };
   const scroll = (by: number) => {
@@ -230,7 +278,8 @@ export function openMonitor({
       view.confirmingStop = true;
     } else if (key === "o" || key === "O") openInBrowser(settingsUrl(settingsPort));
     else if (key === "d" || key === "D") return void runDoctor();
-    else if (key === "\x1b") view.doctor = undefined;
+    else if (key === "p" || key === "P") return void connectPhone();
+    else if (key === "\x1b") view.doctor = view.phone = undefined;
     else if (key === "\x1b[A" || key === "\x1bOA") scroll(-1);
     else if (key === "\x1b[B" || key === "\x1bOB") scroll(1);
     draw();
@@ -269,7 +318,7 @@ export async function readMonitorData(settingsPort: number): Promise<MonitorData
     getJson<{ mediaFolders: MediaFolderStatus[] }>(settingsPort, "/api/settings"),
     getJson<{ items: RecentTv[] }>(settingsPort, "/api/tvs"),
     getJson<{ lines: string[] }>(settingsPort, "/api/log"),
-    getJson<{ on: boolean; pending: { name: string; code: string }[] }>(settingsPort, "/api/approved-tvs"),
+    getJson<{ pending: { name: string; code: string }[]; approved: { id: string; name: string; kind?: string }[] }>(settingsPort, "/api/approved-tvs"),
     getJson<KeepAwakeStatus>(settingsPort, "/api/keep-awake"),
   ]);
   return {
@@ -277,7 +326,8 @@ export async function readMonitorData(settingsPort: number): Promise<MonitorData
     folders: settings?.mediaFolders ?? [],
     tvs: tvs?.items ?? [],
     log: log?.lines ?? [],
-    asking: approval?.on ? approval.pending : [],
+    asking: approval?.pending ?? [],
+    browsers: approval?.approved.filter((device) => device.kind === "browser"),
     awake,
   };
 }

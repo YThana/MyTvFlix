@@ -203,14 +203,16 @@ CREATE TABLE IF NOT EXISTS watch_progress (
 -- the TV App shows that file's subtitles offset_ms later (or earlier, when negative).
 -- Not tied to the Library tables, like Watch Progress: a file briefly gone keeps it.
 -- TVs allowed to watch while "Only approved TVs" is on (see approved-tvs.ts). Only the SHA-256
--- of each TV's token is kept. Times are milliseconds since 1970.
+-- of each TV's token is kept. Times are milliseconds since 1970. kind is 'browser' for a phone's or
+-- tablet's browser allowed to use the Web App, which always needs it.
 CREATE TABLE IF NOT EXISTS approved_tvs (
   id          TEXT PRIMARY KEY,
   name        TEXT NOT NULL,
   app_version TEXT,
   token_hash  TEXT NOT NULL UNIQUE,
   approved_at INTEGER NOT NULL,
-  last_seen   INTEGER
+  last_seen   INTEGER,
+  kind        TEXT NOT NULL DEFAULT 'tv'
 );
 -- Where each Episode Version's Intro is (see intros.ts), for the file as it was when checked:
 -- a check of a file that has changed since doesn't count. start_seconds and end_seconds are
@@ -296,6 +298,11 @@ export class LibraryStore {
     if (!titleColumns.some((c) => c.name === "catalogue_id")) {
       this.db.exec("ALTER TABLE titles ADD COLUMN catalogue_id TEXT");
     }
+    // Library databases made before the Web App: every device approved so far is a TV.
+    const approvedColumns = this.db.prepare("PRAGMA table_info(approved_tvs)").all() as { name: string }[];
+    if (!approvedColumns.some((c) => c.name === "kind")) {
+      this.db.exec("ALTER TABLE approved_tvs ADD COLUMN kind TEXT NOT NULL DEFAULT 'tv'");
+    }
     // Library databases made before dates added were remembered.
     this.db.exec(`
       INSERT OR IGNORE INTO date_added (identity, added_at) SELECT identity, added_at FROM titles;
@@ -365,10 +372,10 @@ export class LibraryStore {
     return row && approvedTvOf(row);
   }
 
-  addApprovedTv(tv: { id: string; name: string; appVersion: string | null; tokenHash: string; approvedAt: number }): void {
+  addApprovedTv(tv: Omit<ApprovedTvRow, "lastSeen"> & { tokenHash: string }): void {
     this.db
-      .prepare("INSERT INTO approved_tvs (id, name, app_version, token_hash, approved_at) VALUES (?, ?, ?, ?, ?)")
-      .run(tv.id, tv.name, tv.appVersion, tv.tokenHash, tv.approvedAt);
+      .prepare("INSERT INTO approved_tvs (id, name, app_version, token_hash, approved_at, kind) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(tv.id, tv.name, tv.appVersion, tv.tokenHash, tv.approvedAt, tv.kind);
   }
 
   /** False when there was no such TV. */
@@ -1102,16 +1109,20 @@ function toProbe(v: Omit<VersionRow, "sidecarSubtitles">): ProbeResult {
 }
 
 /** A TV allowed to watch while "Only approved TVs" is on. Times are milliseconds since 1970. */
+/** A TV with the TV App, or a phone's or tablet's browser with the Web App. */
+export type ApprovedKind = "tv" | "browser";
+
 export type ApprovedTvRow = {
   id: string;
+  kind: ApprovedKind;
   name: string;
   appVersion: string | null;
   approvedAt: number;
   lastSeen: number | null;
 };
 
-type ApprovedTvDbRow = { id: string; name: string; app_version: string | null; approved_at: number; last_seen: number | null };
+type ApprovedTvDbRow = { id: string; kind: ApprovedKind; name: string; app_version: string | null; approved_at: number; last_seen: number | null };
 
 function approvedTvOf(row: ApprovedTvDbRow): ApprovedTvRow {
-  return { id: row.id, name: row.name, appVersion: row.app_version, approvedAt: row.approved_at, lastSeen: row.last_seen };
+  return { id: row.id, kind: row.kind, name: row.name, appVersion: row.app_version, approvedAt: row.approved_at, lastSeen: row.last_seen };
 }

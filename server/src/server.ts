@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { pipeline } from "node:stream";
-import { announceServer } from "./announce.js";
+import { announceServer, WEB_APP_NAME, type Announcement } from "./announce.js";
 import { ApprovedTvs, PAIRING_REQUEST_MS, TooManyRequestsError } from "./approved-tvs.js";
 import { ArtworkCache, artworkUrl, catalogueSource } from "./artwork.js";
 import type { Catalogue } from "./catalogue.js";
@@ -28,6 +28,8 @@ import { TmdbCatalogue } from "./tmdb-catalogue.js";
 import { streamVersion } from "./stream.js";
 import { sendSidecarSubtitle } from "./subtitles.js";
 import { ReleaseCheck, type ReleaseCheckOptions } from "./updates.js";
+import { Playbacks } from "./playback.js";
+import { webApp } from "./web-app.js";
 import { WatchProgress, type ContinueWatchingEntry, type WatchableKind } from "./watch-progress.js";
 
 import packageJson from "../package.json" with { type: "json" };
@@ -50,6 +52,13 @@ export type ServerOptions = {
   host: string;
   /** Port of the API for the TV App; 0 picks a free one. */
   port: number;
+  /**
+   * A second port for the Web App, so that its address needs no number: 80, which browsers use when
+   * none is given. When the system or another program doesn't let us have it, the TV App's port does.
+   */
+  webAppPort?: number;
+  /** The Web App's short name on the home Wi-Fi (default: mytvflix, for mytvflix.local); announced with `announce`. */
+  webAppName?: string;
   /** Interface the settings page listens on: 127.0.0.1 (the default) keeps it on this computer. */
   settingsHost?: string;
   /** Port of the settings page (default 8800); 0 picks a free one. */
@@ -110,6 +119,8 @@ export type RunningServer = {
   settingsPort: number;
   /** The Media Folders in the settings when the Server started. */
   mediaFolders: string[];
+  /** Where phones and tablets open the Web App, e.g. http://mytvflix.local */
+  webAppAddress: string;
   /** Name shown to the TV App and announced on the home Wi-Fi. */
   name: string;
   /** Resolves when the startup scan of the Media Folder has been saved to the Library (it then updates by itself). */
@@ -145,27 +156,39 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const libraryReady = libraryUpdates.ready;
   const releaseCheck = options.updates && new ReleaseCheck({ ...options.updates, store, current: SERVER_VERSION });
 
-  const http = createServer((req, res) => {
+  const answer = (req: IncomingMessage, res: ServerResponse) => {
     handle(req, res).catch((error: unknown) => {
       console.error(error);
       if (!res.headersSent) sendJson(res, 500, { error: "Internal error" });
       else res.destroy();
     });
-  });
+  };
+  const http = createServer(answer);
+  const webAppHttp = createServer(answer);
 
   const remoteAddressOf = options.remoteAddressOf ?? ((req: IncomingMessage) => req.socket.remoteAddress);
   const recentTvs = new RecentTvs();
   const approvedTvs = new ApprovedTvs(store, options.clock);
+  const playbacks = new Playbacks();
+  const addressOf = (req: IncomingMessage) => remoteAddressOf(req)!.replace(/^::ffff:/, "");
+  const handleWebApp = webApp({
+    name,
+    settingsPort: () => settingsPort,
+    store,
+    approvedTvs,
+    playbacks,
+    keepAwake,
+    onSeen: (req, browserName) => recentTvs.seen(addressOf(req), req.headers["user-agent"], browserName),
+  });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Outside the home network: refused, without saying anything about the Server.
-    const remoteAddress = remoteAddressOf(req);
-    if (!isHomeNetworkAddress(remoteAddress)) {
+    if (!isHomeNetworkAddress(remoteAddressOf(req))) {
       res.writeHead(403, { "Content-Length": 0 });
       res.end();
       return;
     }
-    recentTvs.seen(remoteAddress!.replace(/^::ffff:/, ""), req.headers["user-agent"]);
+    recentTvs.seen(addressOf(req), req.headers["user-agent"]);
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
     const isGet = req.method === "GET";
@@ -173,6 +196,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     if (isGet && path === "/v1/server") {
       return sendJson(res, 200, { id, name, version: SERVER_VERSION });
     }
+
+    // The Web App for phones and tablets, which has its own rules on who may use it (see web-app.ts).
+    if (await handleWebApp(req, res, url)) return;
 
     // Only approved TVs (see approved-tvs.ts): asking to be approved is open, everything else needs a token.
     if (req.method === "POST" && path === "/v1/pairing") {
@@ -400,6 +426,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       port: apiPort,
       program: process.execPath,
       dataFolder: options.dataFolder,
+      webAppAddresses: webAppAddresses(),
       tvAppAddresses: (options.host === "0.0.0.0" ? lanAddresses() : [options.host]).map((address) => `http://${address}:${apiPort}`),
     }),
     onQuit: options.onQuit,
@@ -428,24 +455,36 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   const shutDown = async () => {
     releaseCheck?.close();
-    await Promise.all([stopListening(http), stopListening(settingsHttp)]);
+    playbacks.close();
+    await Promise.all([stopListening(http), stopListening(webAppHttp), stopListening(settingsHttp)]);
     await libraryUpdates.close();
     await intros.close();
     store.close();
   };
-  let announcement: Awaited<ReturnType<typeof announceServer>> | undefined;
+  let announcement: Announcement | undefined;
+  let webAppPort: number | undefined;
+  /** Where phones and tablets open the Web App: by name first, which stays the same when the router hands out new numbers. */
+  const webAppAddresses = (): string[] => {
+    const port = webAppPort ?? apiPort;
+    const lan = options.host === "0.0.0.0" ? lanAddresses() : [options.host];
+    const ownName = options.host === "0.0.0.0" && hostname().endsWith(".local") ? hostname() : undefined;
+    const name = lan.length > 0 ? (announcement?.webAppHost() ?? ownName) : undefined;
+    return [...(name ? [name] : []), ...lan].map((host) => `http://${host}${port === 80 ? "" : `:${port}`}`);
+  };
   try {
-    await listen(http, options.port, options.host);
-    apiPort = (http.address() as AddressInfo).port;
+    apiPort = await listen(http, options.port, options.host);
+    if (options.webAppPort !== undefined) webAppPort = await listen(webAppHttp, options.webAppPort, options.host).catch(() => undefined);
     settingsPort = await listen(settingsHttp, options.settingsPort ?? DEFAULT_SETTINGS_PORT, options.settingsHost ?? "127.0.0.1");
-    const { port } = http.address() as AddressInfo;
-    if (options.announce) announcement = await announceServer({ name, id, port, version: SERVER_VERSION });
+    if (options.announce) {
+      const webApp = { host: options.webAppName ?? WEB_APP_NAME, port: webAppPort ?? apiPort };
+      announcement = await announceServer({ name, id, port: apiPort, version: SERVER_VERSION, webApp });
+    }
     releaseCheck?.start();
   } catch (error) {
     await shutDown();
     throw error;
   }
-  const { port } = http.address() as AddressInfo;
+  const port = apiPort;
   const urlHost = options.host === "0.0.0.0" ? "127.0.0.1" : options.host;
 
   return {
@@ -454,6 +493,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     settingsUrl: `http://127.0.0.1:${settingsPort}`,
     settingsPort,
     mediaFolders,
+    webAppAddress: webAppAddresses()[0] ?? `http://${urlHost}:${port}`,
     name,
     libraryReady,
     installUpdate: releaseCheck?.status().canInstall ? () => releaseCheck.install() : undefined,

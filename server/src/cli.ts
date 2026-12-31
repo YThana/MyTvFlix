@@ -7,11 +7,13 @@ import { parseArgs } from "node:util";
 import { autostartFor, backgroundStartCommand, type AutostartState } from "./autostart.js";
 import { doctorLook, lookOf, printFailure, printHelp, say, sayError, statusLook, working } from "./cli-look.js";
 import { allRequiredPass, describeResults, realDoctorSystem, runDoctor } from "./doctor.js";
-import { describeStatus, serverState, settingsUrl, stopServer, waitUntilRunning } from "./control.js";
+import { allowedBrowsers, describeStatus, inviteBrowser, serverState, settingsUrl, stopServer, waitUntilRunning } from "./control.js";
 import { canMonitor, openMonitor, readMonitorData } from "./monitor.js";
+import { qrLines } from "./qr-code.js";
 import { SERVER_VERSION, DEFAULT_SETTINGS_PORT } from "./server.js";
 import { defaultDataFolder } from "./server-id.js";
 import { DEFAULT_PORT, optionsToKeep, portFrom, start, START_OPTIONS, START_USAGE } from "./start.js";
+import { Paint } from "./term.js";
 import { openInBrowser } from "./tray.js";
 import { tvInstallFor } from "./tv-app-release.js";
 import { TvInstallError } from "./tv-install.js";
@@ -35,6 +37,7 @@ Commands:
   status     Show whether the Server is running, where the TV App finds it, and the Library
   monitor    Watch the running Server live, full screen: the TVs, the Library and what it does
   stop       Stop the Server running on this computer
+  qr         Show a QR code that opens MyTvFlix on an iPad, iPhone or Android device
   open       Open the settings page, starting the Server in the background first if needed
   autostart  Start the Server at login, or stop doing so: mytvflix autostart on|off|status
   doctor     Check why the TV can't find or play from the Server, and how to fix it
@@ -64,11 +67,20 @@ the Library, the TVs and Media Folders, and what it is doing. Closing it leaves 
 running. (mytvflix start shows the same around the Server it runs.)
 
 Keys:
+  p                       Show a QR code that connects a phone or tablet
   o                       Open the settings page
   d                       Run the Doctor (↑ ↓ to scroll, Esc to go back)
   q                       Close the monitor
 
 Options:
+${SETTINGS_PORT_HELP}`;
+
+const QR_USAGE = `Usage: mytvflix qr [--settings-port <port>]
+
+Shows a QR code that opens the MyTvFlix Web App on an iPad, iPhone or Android device on the
+same Wi-Fi, and lets that device in: scan it with the camera. It works once, for 10 minutes;
+run this again for another device. The Server must be running.
+
 ${SETTINGS_PORT_HELP}`;
 
 const STOP_USAGE = `Usage: mytvflix stop [--settings-port <port>]
@@ -149,6 +161,7 @@ const COMMANDS: Record<string, { usage: string; run: (args: string[]) => Promise
   start: { usage: START_USAGE, run: start },
   status: { usage: STATUS_USAGE, run: status },
   monitor: { usage: MONITOR_USAGE, run: monitor },
+  qr: { usage: QR_USAGE, run: qr },
   stop: { usage: STOP_USAGE, run: stop },
   open: { usage: OPEN_USAGE, run: open },
   autostart: { usage: AUTOSTART_USAGE, run: autostartCommand },
@@ -228,6 +241,40 @@ async function monitor(args: string[]): Promise<void> {
     const shown = openMonitor({ data, settingsPort, runsServer: false, onQuit: () => (shown.close(), closed()) });
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => process.exit(0));
   });
+}
+
+/** Shows the QR code, and waits for a device to use it. */
+async function qr(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: PORT_OPTIONS });
+  const settingsPort = settingsPortFrom(values["settings-port"]);
+  const state = await serverState(settingsPort);
+  if (state.state === "other") return fail(state.detail, QR_USAGE, 1);
+  if (state.state === "stopped") {
+    say("off", "The MyTvFlix Server isn't running.\nStart it with: mytvflix start (here), or mytvflix open (in the background)");
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const before = new Set((await allowedBrowsers(settingsPort)).map((device) => device.id));
+    const invitation = await inviteBrowser(settingsPort);
+    console.log(`\n${qrLines(lookOf(process.stdout) ?? new Paint(1), invitation.url).join("\n")}\n`);
+    console.log("Point the camera of your iPad or phone at it. It must be on this Wi-Fi.");
+    console.log(`Or type ${invitation.address} in its browser, and allow it on the settings page.`);
+    if (!process.stdout.isTTY) return;
+    const connected = await working("Waiting for the device (Ctrl+C to stop)…", async () => {
+      while (Date.now() < Date.parse(invitation.expiresAt)) {
+        const device = (await allowedBrowsers(settingsPort)).find((one) => !before.has(one.id));
+        if (device) return device;
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+      return undefined;
+    });
+    if (connected) say("ok", `${connected.name} is connected: it can watch now.`);
+    else say("off", "That QR code ran out. For a new one: mytvflix qr");
+  } catch (error) {
+    sayError((error as Error).message);
+    process.exitCode = 1;
+  }
 }
 
 async function stop(args: string[]): Promise<void> {

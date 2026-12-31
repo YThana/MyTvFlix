@@ -136,6 +136,8 @@ export async function start(args: string[]): Promise<void> {
     dataFolder,
     host: "0.0.0.0",
     port,
+    // The short address is for the one Server people use: not for one tried out on any free port.
+    ...(port === 0 ? { webAppName: `mytvflix-${process.pid}` } : { webAppPort: 80 }),
     settingsPort,
     id,
     announce: true,
@@ -179,6 +181,7 @@ export async function start(args: string[]): Promise<void> {
   for (const address of addresses.length > 0 ? addresses : ["127.0.0.1"]) {
     console.log(`TV App address: http://${address}:${server.port}`);
   }
+  console.log(`Phones and tablets: open ${server.webAppAddress} in the browser, or ${live ? "press p" : "run mytvflix qr"} for a QR code to scan`);
   console.log(`Video list: http://${addresses[0] ?? "127.0.0.1"}:${server.port}/v1/versions`);
 
   let tray: Tray | undefined;

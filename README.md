@@ -35,7 +35,8 @@ No pendrive, no copying, no account.
 - 💬 **Subtitles your way.** Built into the video or a `.srt` file. Fix their timing, and choose their size and colour.
 - 🎙️ **Voice search.** Say a title instead of typing it.
 - 🖥️ **A live monitor in your terminal.** `mytvflix` shows your Library, your TVs and the log as they change.
-- 🔒 **Stays at home.** Your videos never leave your computer and are never converted. There are no accounts and no tracking.
+- 📱 **On your iPad and phone too.** Scan a QR code with the camera and carry on where the TV stopped.
+- 🔒 **Stays at home.** Your videos never leave your home Wi-Fi, and your files are never changed. There are no accounts and no tracking.
 
 ## What you need
 
@@ -85,6 +86,19 @@ The TV App isn't on the Play Store: you send it once from your computer to the T
 
 **That's it!** Open **MyTvFlix** on the TV. It finds your computer by itself. 🍿
 
+### On an iPad, iPhone or Android device
+
+There is nothing to install. You do this once per device, on the same Wi-Fi:
+
+1. On the computer's settings page, under **Phones and tablets**, select **Connect with a QR code**. (In a terminal: `mytvflix qr`.)
+2. Point the device's camera at it and open the link. That's it: MyTvFlix opens, and the device is allowed to watch.
+
+Or type **`http://mytvflix.local`** in its browser. It shows a 4-digit code: check that it matches on the settings page and select **Allow**. If that address doesn't open (some older Android phones), use the other one the settings page shows.
+
+To open it like an app, choose **Share → Add to Home Screen**. (It may ask to be allowed once more there.)
+
+While watching: tap for the controls, double-tap the left or right side for 10 seconds back or forward, hold for 2× speed, and drag along the time line to see where you land. **Subtitles & audio** has the subtitles' size, colour and timing.
+
 ## Something not working?
 
 Open the settings page and look at **Doctor**, or run `mytvflix doctor`. It checks what usually goes wrong and tells you how to fix each thing.
@@ -106,7 +120,7 @@ You can give an AI assistant (Claude, ChatGPT, Copilot…) this page's link and 
 ## Good to know
 
 - **Keep the computer on while you watch.** MyTvFlix stops it sleeping during playback, but a closed laptop lid still sends it to sleep (the [guide](https://ythana.github.io/MyTvFlix/help.html#sleep) shows how to change that).
-- **Use it at home only.** Anyone on your Wi-Fi can watch, unless you turn on **Only approved TVs** on the settings page. Don't use it on shared Wi-Fi such as a dormitory, office or café, and never open it to the internet. See [Security](https://ythana.github.io/MyTvFlix/help.html#security).
+- **Use it at home only.** Phones and tablets need your OK before they can open MyTvFlix in the browser. TV apps and players such as VLC don't, unless you turn on **Only approved TVs** on the settings page: turn it on to let in only what you allow. Don't use it on shared Wi-Fi such as a dormitory, office or café, and never open it to the internet. See [Security](https://ythana.github.io/MyTvFlix/help.html#security).
 - **Updating:** the settings page says when a newer MyTvFlix is out. Run `mytvflix update` (with the Windows installer, **Update now** on the settings page or the icon by the clock), then open MyTvFlix on each TV and select **Update** on its Home screen (or **Settings → Check for updates**).
 
 ## For developers

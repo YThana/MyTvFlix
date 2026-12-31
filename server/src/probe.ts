@@ -41,6 +41,69 @@ export function probeVideo(absolutePath: string): Promise<ProbeResult | undefine
   });
 }
 
+/** How the picture is encoded, for the Web App (see playback.ts): e.g. h264 and yuv420p. */
+export type VideoFormat = { codec: string; pixelFormat: string | null };
+
+/** The format of the file's video (not of a cover picture in it); undefined when it has none, or can't be read. */
+export function videoFormatOf(absolutePath: string): Promise<VideoFormat | undefined> {
+  return new Promise((resolve) => {
+    execFile(requireFfmpeg(), ["-hide_banner", "-nostdin", "-i", absolutePath], { timeout: 30_000, windowsHide: true }, (_error, _stdout, stderr) => {
+      for (const line of String(stderr).split("\n")) {
+        const codec = /^\s*Stream #\d+:\d+.*?: Video: (\w+)/.exec(line)?.[1];
+        if (!codec || /attached pic/.test(line)) continue;
+        return resolve({ codec, pixelFormat: /, ((?:yuv|gray|gbr|rgb|nv|p0)\w*)/.exec(line)?.[1] ?? null });
+      }
+      resolve(undefined);
+    });
+  });
+}
+
+/**
+ * When each keyframe of the file's video is shown, in seconds: where playback can start and be cut.
+ * Reads through the file without decoding it (about a second for a 1.5 GB film on an SSD).
+ */
+export function keyframesOf(absolutePath: string): Promise<number[]> {
+  const args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-copyts", "-discard:v", "nokey", "-i", absolutePath];
+  args.push("-map", "0:V:0", "-c", "copy", "-bsf:v", "noise=drop=not(key)", "-f", "framecrc", "-");
+  return new Promise((resolve, reject) => {
+    execFile(requireFfmpeg(), args, { timeout: 10 * 60_000, windowsHide: true, maxBuffer: 256 * 1024 * 1024 }, (error, stdout) => {
+      if (error) return reject(error);
+      const timeBase = /^#tb 0: (\d+)\/(\d+)/m.exec(stdout);
+      if (!timeBase) return resolve([]);
+      const seconds = Number(timeBase[1]) / Number(timeBase[2]);
+      const shown = [...stdout.matchAll(/^0,\s*-?\d+,\s*(-?\d+),/gm)].map((line) => Number(line[1]) * seconds);
+      resolve(shown.filter((time, i) => i === 0 || time > shown[i - 1]!));
+    });
+  });
+}
+
+/** A small picture (JPEG) of the keyframe at or just before a time, for finding a place in the video; undefined when there is none. */
+export function smallPictureAt(absolutePath: string, seconds: number): Promise<Buffer | undefined> {
+  const args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-noaccurate_seek", "-skip_frame", "nokey", "-ss", seconds.toFixed(3), "-i", absolutePath];
+  args.push("-map", "0:V:0", "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", "-f", "mjpeg", "pipe:1");
+  return new Promise((resolve) => {
+    execFile(requireFfmpeg(), args, { timeout: 15_000, windowsHide: true, encoding: "buffer", maxBuffer: 4 * 1024 * 1024 }, (_error, stdout) =>
+      resolve(stdout.length > 0 ? stdout : undefined),
+    );
+  });
+}
+
+/** The text of one of the file's own subtitle tracks (numbered from 0 among them), as SubRip, with the file's own times. */
+export function subtitleTrackText(absolutePath: string, track: number): Promise<string> {
+  const args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-copyts", "-i", absolutePath, "-map", `0:s:${track}`, "-f", "srt", "pipe:1"];
+  return new Promise((resolve, reject) => {
+    execFile(requireFfmpeg(), args, { timeout: 10 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) =>
+      error ? reject(error) : resolve(stdout),
+    );
+  });
+}
+
+export function requireFfmpeg(): string {
+  const ffmpeg = ffmpegBinary();
+  if (!ffmpeg) throw new Error("No ffmpeg binary for this platform");
+  return ffmpeg;
+}
+
 function parseStreamSummary(text: string): ProbeResult | undefined {
   if (!/^Input #0/m.test(text)) return undefined;
   const result: ProbeResult = { durationSeconds: null, width: null, height: null, audioTracks: [], subtitleTracks: [] };

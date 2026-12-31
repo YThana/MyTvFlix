@@ -129,15 +129,21 @@ export async function runDoctor(system: DoctorSystem, { settingsPort, port }: Do
           : warn("TMDB key", "No TMDB key: Titles show a picture from the video instead of a poster.", "Paste a free key from themoviedb.org (Settings → API) on the settings page."),
       );
     }
-    const approval = await system.settingsApi<{ on: boolean; pending: { name: string; code: string }[]; approved: unknown[] }>("/api/approved-tvs");
-    if (approval?.on && approval.pending.length > 0) {
-      const asking = approval.pending.map((tv) => `${tv.name} (code ${tv.code})`).join(", ");
+    const approval = await system.settingsApi<{ on: boolean; pending: { kind?: string; name: string; code: string }[]; approved: { kind?: string }[] }>("/api/approved-tvs");
+    const askingOf = (devices: { name: string; code: string }[]) => devices.map((d) => `${d.name} (code ${d.code})`).join(", ");
+    const browsersAsking = approval?.pending.filter((d) => d.kind === "browser") ?? [];
+    const tvsAsking = approval?.pending.filter((d) => d.kind !== "browser") ?? [];
+    if (browsersAsking.length > 0) {
+      results.push(warn("Phones and tablets", `Waiting to be allowed: ${askingOf(browsersAsking)}.`, "Allow or deny it on the settings page: mytvflix open."));
+    }
+    if (approval?.on && tvsAsking.length > 0) {
+      const asking = askingOf(tvsAsking);
       results.push(warn("Only approved TVs", `On. Waiting to be allowed: ${asking}.`, "Allow or deny it on the settings page: mytvflix open."));
     } else if (approval?.on) {
-      const count = approval.approved.length;
-      results.push(ok("Only approved TVs", `On: ${count} TV${count === 1 ? " is" : "s are"} approved; no other device can watch.`));
+      const count = approval.approved.filter((d) => d.kind !== "browser").length;
+      results.push(ok("Only approved TVs", `On: ${count} TV${count === 1 ? " is" : "s are"} approved; no other TV or app can watch.`));
     } else if (approval) {
-      results.push(ok("Only approved TVs", "Off: any device on this Wi-Fi can watch."));
+      results.push(ok("Only approved TVs", "Off: any TV or app on this Wi-Fi can watch."));
     }
     const awake = await system.settingsApi<KeepAwakeStatus>("/api/keep-awake");
     if (awake && !awake.available) {

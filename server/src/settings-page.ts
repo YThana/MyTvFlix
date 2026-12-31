@@ -16,6 +16,7 @@ import type { KeepAwakeStatus } from "./keep-awake.js";
 import type { RecentTv } from "./recent-tvs.js";
 import { readJson, sendJson as sendHttpJson } from "./http-json.js";
 import { SettingsError, type ServerSettings } from "./settings.js";
+import { qrSvg } from "./qr-code.js";
 import { TvInstallError, type TvInstall } from "./tv-install.js";
 import { UpdateError, type ReleaseCheck } from "./updates.js";
 
@@ -37,6 +38,8 @@ export type ServerInfo = {
   dataFolder: string;
   /** Where the TV App can reach the Server, for example http://192.168.1.8:8801 (one per network). */
   tvAppAddresses: string[];
+  /** Where a phone or tablet can open the Web App, the best one first. */
+  webAppAddresses: string[];
 };
 
 export type SettingsPageOptions = {
@@ -138,6 +141,17 @@ export function settingsPage(
       keepAwake.setEnabled(body.on);
       return sendJson(res, 200, keepAwake.status());
     }
+    // A QR code that opens the Web App on a phone or tablet and lets it in, once.
+    if (approvedTvs && method === "POST" && path === "/api/web-app/invitation") {
+      if (!isSameOriginJson(req, port())) {
+        return sendJson(res, 403, { error: "Changes must come from the settings page itself." });
+      }
+      const [address] = server().webAppAddresses;
+      if (!address) return sendJson(res, 409, { error: "This computer isn't on a network." });
+      const { secret, expiresAt } = approvedTvs.invite();
+      const url = `${address}/#allow=${secret}`; // after the #, so it is never sent in an address or logged
+      return sendJson(res, 201, { url, address, svg: qrSvg(url), expiresAt: new Date(expiresAt).toISOString() });
+    }
     // Only approved TVs: allowing and removing TVs happens here only, never on the TV App port.
     if (approvedTvs && (path === "/api/approved-tvs" || path.startsWith("/api/approved-tvs/"))) {
       const state = () => ({ on: approvedTvs.enabled, pending: approvedTvs.pending(), approved: approvedTvs.approved() });
@@ -155,13 +169,13 @@ export function settingsPage(
       if (method === "POST" && answer) {
         if (typeof body?.allow !== "boolean") return sendJson(res, 400, { error: 'Send { "allow": true } or { "allow": false }.' });
         if (!approvedTvs.answer(answer[1]!, body.allow)) {
-          return sendJson(res, 404, { error: "That TV isn't asking any more: its request ran out (after 5 minutes), or was answered." });
+          return sendJson(res, 404, { error: "That device isn't asking any more: its request ran out (after 5 minutes), or was answered." });
         }
         return sendJson(res, 200, state());
       }
       const remove = /^\/api\/approved-tvs\/([A-Za-z0-9_-]+)$/.exec(path);
       if (method === "DELETE" && remove) {
-        if (!approvedTvs.remove(remove[1]!)) return sendJson(res, 404, { error: "That TV isn't approved." });
+        if (!approvedTvs.remove(remove[1]!)) return sendJson(res, 404, { error: "That device isn't approved." });
         return sendJson(res, 200, state());
       }
     }
@@ -319,6 +333,9 @@ const PAGE = `<!DOCTYPE html>
   .banner { border: 1px solid var(--brand); border-left-width: 4px; border-radius: 6px; padding: 0.6rem 0.9rem; margin: 1rem 0; }
   .banner p { margin: 0.3rem 0 0; } .banner .done, .banner .error { min-height: 0; }
   .label { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0 0.45rem; border-radius: 999px; border: 1px solid currentColor; color: #d38b00; margin-left: 0.3rem; }
+  [hidden] { display: none !important; } /* also what has a display of its own */
+  .qr { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; } .qr img { width: 13rem; height: 13rem; border-radius: 10px; }
+  code.address { font-size: 1.15rem; font-weight: 600; color: var(--brand); }
   td button { padding: 0.1rem 0.6rem; }
   footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--line); font-size: 0.85rem; display: flex; gap: 0.8rem; align-items: center; }
 </style>
@@ -342,9 +359,26 @@ const PAGE = `<!DOCTYPE html>
 <p id="no-tvs" class="muted">No TV has reached this Server since it started: open MyTvFlix on the TV.</p>
 <p class="error" id="tv-update"></p>
 
+<div id="browsers-section" hidden>
+<h2>Phones and tablets</h2>
+<p class="muted">Watch on an iPad, iPhone or Android device on this Wi-Fi, in its browser. A device you haven't allowed can't open the Web App.</p>
+<button type="button" id="show-qr">Connect with a QR code</button>
+<div id="qr" class="qr" hidden>
+  <img id="qr-image" alt="QR code that opens the Web App">
+  <div><p><b id="qr-heading">Point the camera of your iPad or phone at it</b></p>
+  <p class="muted" id="qr-detail"></p>
+  <button type="button" id="hide-qr">Close</button></div>
+</div>
+<p>Or type this address: <code id="web-app-address" class="address"></code></p>
+<p class="muted">Then it shows a 4-digit code: check it matches, and select Allow here. <span id="web-app-other"></span></p>
+<ul class="checks" id="pending-browsers"></ul>
+<table id="browsers-table" hidden><thead><tr><th>Allowed device</th><th>Last seen</th><th></th></tr></thead><tbody id="browsers"></tbody></table>
+<p class="error" id="browsers-error" role="alert"></p>
+</div>
+
 <div id="approved-section" hidden>
 <h2>Only approved TVs</h2>
-<p class="muted">Off: any device on this Wi-Fi can watch. On: only the TVs you allow here can watch. A new TV then shows a 4-digit code: check it matches, and select Allow. Other apps (VLC, a browser) can't watch while this is on.</p>
+<p class="muted">Off: any TV or app on this Wi-Fi can watch. On: only the TVs you allow here can watch. A new TV then shows a 4-digit code: check it matches, and select Allow. Other apps (such as VLC) can't watch while this is on. Phones and tablets always need to be allowed, above.</p>
 <label><input type="checkbox" id="only-approved"> Only approved TVs can watch</label>
 <ul class="checks" id="pending-tvs"></ul>
 <table id="approved-table" hidden><thead><tr><th>Approved TV</th><th>TV App</th><th>Last seen</th><th></th></tr></thead><tbody id="approved-tvs"></tbody></table>
@@ -589,6 +623,9 @@ let serverVersion = null;
 
 function showServer(server) {
   serverVersion = server.version;
+  const [address, ...others] = server.webAppAddresses;
+  $("web-app-address").textContent = address || "This computer isn't on a network.";
+  $("web-app-other").textContent = others.length > 0 ? "If the address doesn't open, try " + others.join(" or ") + "." : "";
   const facts = [["Name", server.name], ["Version", server.version]];
   for (const address of server.tvAppAddresses) facts.push(["TV App address", address]);
   facts.push(["Process", String(server.pid)]);
@@ -736,33 +773,34 @@ $("check-now").onclick = async () => {
   finally { $("check-now").disabled = false; }
 };
 
-function showApprovedTvs(state) {
-  $("approved-section").hidden = false;
-  $("only-approved").checked = state.on;
-  $("pending-tvs").replaceChildren(...state.pending.map((tv) => {
+/** The devices asking to watch, with Allow and Deny. */
+function showPending(list, errorId, pending) {
+  $(list).replaceChildren(...pending.map((tv) => {
     const item = document.createElement("li");
     const text = document.createElement("span");
     text.textContent = tv.name + " wants to watch, code " + tv.code + " ";
     const allow = document.createElement("button");
     allow.textContent = "Allow";
-    allow.onclick = () => changeApproved("POST", "/api/approved-tvs/requests/" + tv.id, { allow: true });
+    allow.onclick = () => changeApproved("POST", "/api/approved-tvs/requests/" + tv.id, { allow: true }, errorId);
     const deny = document.createElement("button");
     deny.textContent = "Deny";
-    deny.onclick = () => changeApproved("POST", "/api/approved-tvs/requests/" + tv.id, { allow: false });
+    deny.onclick = () => changeApproved("POST", "/api/approved-tvs/requests/" + tv.id, { allow: false }, errorId);
     item.append(text, allow, " ", deny);
     return item;
   }));
-  $("approved-table").hidden = state.approved.length === 0;
-  $("no-approved").hidden = !state.on || state.approved.length > 0;
-  $("approved-tvs").replaceChildren(...state.approved.map((tv) => {
+}
+
+/** The devices allowed to watch, with Remove. */
+function showAllowed(list, errorId, approved) {
+  $(list).replaceChildren(...approved.map((tv) => {
     const row = document.createElement("tr");
-    row.append(textCell(tv.name), tvAppCell(tv.appVersion), textCell(tv.lastSeen ? ago(tv.lastSeen) : "not yet"));
+    row.append(textCell(tv.name), ...(tv.kind === "tv" ? [tvAppCell(tv.appVersion)] : []), textCell(tv.lastSeen ? ago(tv.lastSeen) : "not yet"));
     const cell = document.createElement("td");
     const remove = document.createElement("button");
     remove.textContent = "Remove";
     remove.onclick = () => {
       if (confirm("Remove " + tv.name + "? It stops playing at once, and must be allowed again to watch.")) {
-        changeApproved("DELETE", "/api/approved-tvs/" + tv.id, {});
+        changeApproved("DELETE", "/api/approved-tvs/" + tv.id, {}, errorId);
       }
     };
     cell.append(remove);
@@ -771,10 +809,63 @@ function showApprovedTvs(state) {
   }));
 }
 
-async function changeApproved(method, path, body) {
-  $("approved-error").textContent = "";
+// ---- The QR code for a phone or tablet ----
+
+/** The devices allowed when the QR code was shown: a new one is the one that scanned it. */
+let allowedBefore = null;
+let allowedNow = [];
+let qrTimer = null;
+
+$("show-qr").onclick = async () => {
+  $("browsers-error").textContent = "";
+  try {
+    const invitation = await call("POST", "/api/web-app/invitation", {});
+    allowedBefore = new Set(allowedNow.map((device) => device.id));
+    $("qr-image").src = "data:image/svg+xml," + encodeURIComponent(invitation.svg);
+    $("qr-image").hidden = false;
+    $("qr-heading").textContent = "Point the camera of your iPad or phone at it";
+    $("qr-detail").textContent = "It opens MyTvFlix and lets that device in, with no code to type. It works once, for 10 minutes. The device must be on this Wi-Fi.";
+    $("qr").hidden = false;
+    $("show-qr").hidden = true;
+    clearTimeout(qrTimer);
+    qrTimer = setTimeout(() => endQr("That QR code ran out", "Select Connect with a QR code for a new one."), Date.parse(invitation.expiresAt) - Date.now());
+  } catch (error) { $("browsers-error").textContent = error.message; }
+};
+
+function endQr(heading, detail) {
+  clearTimeout(qrTimer);
+  allowedBefore = null;
+  $("qr-image").hidden = true;
+  $("qr-image").removeAttribute("src");
+  $("qr-heading").textContent = heading;
+  $("qr-detail").textContent = detail;
+  $("show-qr").hidden = false;
+}
+$("hide-qr").onclick = () => { endQr("", ""); $("qr").hidden = true; };
+
+function showApprovedTvs(state) {
+  const of = (devices, kind) => devices.filter((device) => device.kind === kind);
+  $("approved-section").hidden = false;
+  $("only-approved").checked = state.on;
+  const tvs = of(state.approved, "tv");
+  showPending("pending-tvs", "approved-error", of(state.pending, "tv"));
+  showAllowed("approved-tvs", "approved-error", tvs);
+  $("approved-table").hidden = tvs.length === 0;
+  $("no-approved").hidden = !state.on || tvs.length > 0;
+  const browsers = of(state.approved, "browser");
+  $("browsers-section").hidden = false;
+  allowedNow = browsers;
+  const connected = allowedBefore && browsers.find((device) => !allowedBefore.has(device.id));
+  if (connected) endQr("✓ " + connected.name + " is connected", "It can watch now. To take that away, select Remove next to it.");
+  showPending("pending-browsers", "browsers-error", of(state.pending, "browser"));
+  showAllowed("browsers", "browsers-error", browsers);
+  $("browsers-table").hidden = browsers.length === 0;
+}
+
+async function changeApproved(method, path, body, errorId = "approved-error") {
+  $(errorId).textContent = "";
   try { showApprovedTvs(await call(method, path, body)); }
-  catch (error) { $("approved-error").textContent = error.message; refreshApprovedTvs(); }
+  catch (error) { $(errorId).textContent = error.message; refreshApprovedTvs(); }
 }
 
 async function refreshApprovedTvs() {

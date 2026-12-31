@@ -123,8 +123,11 @@ Start with the Doctor: `mytvflix doctor` (add `--json` for machine-readable outp
 | --- | --- | --- |
 | TV: **"No Servers found on the Wi-Fi."** | Server not running, a different Wi-Fi (guest network, second router), Mac Local Network permission, Windows firewall or Public network | Run the Doctor and fix what it shows, then **Try again** on the TV. Backup: **Type address** with the TV App address from the settings page or `mytvflix status` (such as `192.168.1.8:8801`). |
 | TV: **"Can't find your Server: check that the computer is on and connected to Wi-Fi"** while watching | The computer slept or left the Wi-Fi | Wake it, then **Try again**: it resumes where it stopped. A closed laptop lid sleeps it: see below. |
-| TV: **"This Movie can't be played on this TV"** (or Episode) | The TV can't decode that file's format. MyTvFlix never converts files. | Another copy or format of the film. Not a setup problem. |
+| TV: **"This Movie can't be played on this TV"** (or Episode) | The TV can't decode that file's format. MyTvFlix never converts files for the TV. | Another copy or format of the film. Not a setup problem. |
 | TV: **"This Movie is no longer in the Library"** | The file was moved or deleted | Check the Media Folders. |
+| iPad, phone: **"Allow this iPad on …"** with a 4-digit code | Every phone or tablet is allowed once | On the settings page, under **Phones and tablets**, check that the code matches and select **Allow**. |
+| iPad, phone: `http://mytvflix.local` or the QR code doesn't open | It isn't on the same Wi-Fi, the computer is asleep, or the device can't find `.local` names (some older Android phones) | Same Wi-Fi (not mobile data or a guest network), wake the computer, and use the other address shown under **Phones and tablets**. It starts with `http://`, not `https://`. |
+| iPad, phone: scanned the QR code, but it still asks with a 4-digit code | That QR code was used already or ran out: each works once, for 10 minutes | Allow the 4-digit code on the settings page, or scan a new one: **Connect with a QR code** on the settings page, `mytvflix qr`, or `p` in the live monitor. |
 | TV: **"Allow this TV on …"** with a 4-digit code | **Only approved TVs** is on | On the settings page, check that the code matches and select **Allow**. |
 | TV: **"… didn't allow this TV"** / **"Too many TVs are waiting on …"** | Denied, or too many requests | Allow it on the settings page (or wait 5 minutes), then **Try again** on the TV. |
 | TV: Which Server? | Two Servers on the Wi-Fi | Pick one. It's remembered; change it in **Settings → Switch Server** on the TV. |
@@ -164,7 +167,7 @@ The settings page shows a banner when a newer MyTvFlix is out; `mytvflix status`
 
 ## Safety, in one paragraph to pass on
 
-MyTvFlix is for a home Wi-Fi where everyone is trusted. Anyone on the same Wi-Fi can watch, unless **Only approved TVs** is on. Only the computer itself can open the settings page. Don't use it on shared Wi-Fi (dormitory, office, café), and never open it to the internet. The TMDB key stays on the computer, and the settings page shows only its last 4 characters.
+MyTvFlix is for a home Wi-Fi where everyone is trusted. Anyone on the same Wi-Fi can watch with a TV app or a player such as VLC, unless **Only approved TVs** is on. The browser on a phone or tablet always has to be allowed first, with a QR code or a 4-digit code from the settings page (**Phones and tablets**). Only the computer itself can open the settings page. Don't use it on shared Wi-Fi (dormitory, office, café), and never open it to the internet. The TMDB key stays on the computer, and the settings page shows only its last 4 characters.
 
 ## When it's a bug
 

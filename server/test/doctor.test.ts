@@ -8,7 +8,7 @@ import { allRequiredPass, describeResults, detectWindowsInstalls, runDoctor, typ
 const running: RunningStatus = {
   movies: 1, series: 0, episodes: 0, titlesWithoutMatch: 0, scanning: false, scanProgress: null, unreadableFiles: [], unmatchedFiles: [],
   intros: { checking: null, queued: 0, done: 0, waiting: 0 },
-  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "C:\\Program Files\\nodejs\\node.exe", dataFolder: "/Users/amma/Library/Application Support/MyTvFlix", tvAppAddresses: ["http://192.168.1.8:8801"] },
+  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "C:\\Program Files\\nodejs\\node.exe", dataFolder: "/Users/amma/Library/Application Support/MyTvFlix", tvAppAddresses: ["http://192.168.1.8:8801"], webAppAddresses: ["http://192.168.1.8:8801"] },
 };
 
 /** A computer where everything is right, changed per test. */
@@ -39,14 +39,20 @@ describe("mytvflix doctor: Only approved TVs (#35)", () => {
 
   it("reports the switch: off, on with the approved TVs, and TVs waiting to be allowed", async () => {
     expect(await check(withApproval({ on: false, pending: [], approved: [] }), "Only approved TVs")).toMatchObject({
-      status: "ok", detail: "Off: any device on this Wi-Fi can watch.",
+      status: "ok", detail: "Off: any TV or app on this Wi-Fi can watch.",
     });
     expect(await check(withApproval({ on: true, pending: [], approved: [{}, {}] }), "Only approved TVs")).toMatchObject({
-      status: "ok", detail: "On: 2 TVs are approved; no other device can watch.",
+      status: "ok", detail: "On: 2 TVs are approved; no other TV or app can watch.",
     });
     expect(await check(withApproval({ on: true, pending: [{ name: "Bedroom TV", code: "4821" }], approved: [] }), "Only approved TVs")).toMatchObject({
       status: "warn", detail: "On. Waiting to be allowed: Bedroom TV (code 4821).", fix: "Allow or deny it on the settings page: mytvflix open.",
     });
+  });
+
+  it("tells phones and tablets waiting to be allowed from TVs", async () => {
+    const approval = withApproval({ on: true, pending: [{ kind: "browser", name: "iPad", code: "1823" }], approved: [{ kind: "tv" }, { kind: "browser" }] });
+    expect(await check(approval, "Phones and tablets")).toMatchObject({ status: "warn", detail: "Waiting to be allowed: iPad (code 1823)." });
+    expect(await check(approval, "Only approved TVs")).toMatchObject({ status: "ok", detail: "On: 1 TV is approved; no other TV or app can watch." });
   });
 });
 

@@ -6,6 +6,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Bonjour, type Service } from "bonjour-service";
+// @ts-expect-error It has no types; it comes with bonjour-service.
+import multicastDns from "multicast-dns";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startServer, type RunningServer } from "../src/server.js";
 import { createMediaFolder, type MediaFolder } from "./seam.js";
@@ -51,13 +53,35 @@ describe("Discovery: the Server announces itself on the home Wi-Fi", { timeout: 
     mediaFolder = await createMediaFolder([]);
     const id = randomUUID();
     const name = `MyTvFlix test ${id.slice(0, 8)}`;
-    server = await startServer({ mediaFolders: [mediaFolder.path], settingsPort: 0, dataFolder, host: "0.0.0.0", port: 0, name, id, announce: true });
+    server = await startServer({ mediaFolders: [mediaFolder.path], settingsPort: 0, dataFolder, host: "0.0.0.0", port: 0, name, id, announce: true, webAppName: `mytvflix-test-${id.slice(0, 8)}` });
 
     const service = await browseFor((s) => s.txt?.id === id);
 
     expect(service.name).toBe(name);
     expect(service.port).toBe(server.port);
     expect(service.txt).toMatchObject({ id, api: "v1" });
+  });
+
+  it("gives the Web App's short name as its address, unless another device has that name", async () => {
+    mediaFolder = await createMediaFolder([]);
+    const webAppName = `mytvflix-test-${randomUUID().slice(0, 8)}`;
+    const options = (id: string) => ({ mediaFolders: [mediaFolder!.path], settingsPort: 0, dataFolder, host: "0.0.0.0", port: 0, name: `MyTvFlix test ${id.slice(0, 8)}`, id, announce: true, webAppName });
+    server = await startServer(options(randomUUID()));
+    expect(server.webAppAddress).toBe(`http://${webAppName}.local:${server.port}`);
+    await server.close();
+
+    const other = multicastDns();
+    other.on("query", ({ questions }: { questions: { name: string }[] }) => {
+      if (questions.some((q) => q.name === `${webAppName}.local`)) {
+        other.respond({ answers: [{ name: `${webAppName}.local`, type: "A", ttl: 120, data: "192.0.2.7", flush: true }] });
+      }
+    });
+    try {
+      server = await startServer(options(randomUUID()));
+      expect(server.webAppAddress).not.toContain(webAppName);
+    } finally {
+      other.destroy();
+    }
   });
 
   it("tells the TV App the same Server id over the HTTP API", async () => {
@@ -74,7 +98,7 @@ describe("Discovery: the Server announces itself on the home Wi-Fi", { timeout: 
     mediaFolder = await createMediaFolder([]);
     const id = randomUUID();
     const name = `MyTvFlix test ${id.slice(0, 8)}`;
-    server = await startServer({ mediaFolders: [mediaFolder.path], settingsPort: 0, dataFolder, host: "0.0.0.0", port: 0, name, id, announce: true });
+    server = await startServer({ mediaFolders: [mediaFolder.path], settingsPort: 0, dataFolder, host: "0.0.0.0", port: 0, name, id, announce: true, webAppName: `mytvflix-test-${id.slice(0, 8)}` });
     bonjour = new Bonjour();
     const browser = bonjour.find({ type: "mytvflix", protocol: "tcp" });
     const announced = new Promise<void>((resolve) => browser.on("up", (s: Service) => s.txt?.id === id && resolve()));
@@ -90,7 +114,7 @@ describe("Discovery: the Server announces itself on the home Wi-Fi", { timeout: 
   it("can announce again after a restart", async () => {
     mediaFolder = await createMediaFolder([]);
     const id = randomUUID();
-    const options = { mediaFolder: mediaFolder.path, dataFolder, host: "0.0.0.0", port: 0, settingsPort: 0, name: `MyTvFlix test ${id.slice(0, 8)}`, id, announce: true };
+    const options = { mediaFolder: mediaFolder.path, dataFolder, host: "0.0.0.0", port: 0, settingsPort: 0, name: `MyTvFlix test ${id.slice(0, 8)}`, id, announce: true, webAppName: `mytvflix-test-${id.slice(0, 8)}` };
     server = await startServer(options);
     await server.close();
 
