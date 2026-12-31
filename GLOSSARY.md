@@ -1,6 +1,6 @@
 # MyTvFlix
 
-Watch the movies stored on a home computer on a Google TV over the home Wi-Fi, without copying them to a pendrive.
+Watch the movies stored on a home computer on a Google TV, a phone or a tablet over the home Wi-Fi, without copying them to a pendrive.
 
 ## Language
 
@@ -12,9 +12,17 @@ _Avoid_: PC, laptop, host, computer
 The MyTvFlix app installed on the Google TV, used to browse and play the Server's movies.
 _Avoid_: client, player, receiver
 
+**Web App**:
+The pages the Server gives to the browser of a phone or tablet on the home Wi-Fi, to browse and play its movies there.
+_Avoid_: website (that is the project's help site), mobile app, web client
+
 **Approved TV**:
 A TV the owner has allowed, on the Server's settings page, to watch while **Only approved TVs** is on. It proves it with a token the Server gave it when allowed; **Remove** takes that away.
 _Avoid_: paired device, trusted device, whitelisted TV
+
+**Approved browser**:
+A phone's or tablet's browser the owner has allowed to use the Web App, with a QR code or on the Server's settings page. Unlike a TV, a browser always needs this, whether or not **Only approved TVs** is on; **Remove** takes it away.
+_Avoid_: logged-in device, user, session
 
 ## Library
 

@@ -4,7 +4,7 @@
 
 export type RecentTv = {
   address: string;
-  /** The TV's name, as the TV App reports it; null for a client that isn't the TV App. */
+  /** The TV's name, as the TV App reports it, or an approved browser's; null for any other client. */
   name: string | null;
   /** The TV App's version; null for a client that isn't the TV App. */
   appVersion: string | null;
@@ -28,13 +28,13 @@ export class RecentTvs {
 
   /** Notes a request from this address. A video stream (made by the player, not the TV App's own
    * client) keeps the name and version the TV App gave earlier. */
-  seen(address: string, userAgent: string | undefined): void {
+  seen(address: string, userAgent: string | undefined, browserName?: string): void {
     const app = parseTvAppUserAgent(userAgent);
     const before = this.byAddress.get(address);
     this.byAddress.delete(address); // re-inserted last: the Map stays in least-recent-first order
     this.byAddress.set(address, {
       address,
-      name: app?.name ?? before?.name ?? null,
+      name: app?.name ?? browserName ?? before?.name ?? null,
       appVersion: app?.appVersion ?? before?.appVersion ?? null,
       lastSeen: this.now().toISOString(),
     });

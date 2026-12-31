@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The mytvflix command · MyTvFlix</title>
-<meta name="description" content="Every mytvflix command: start, status, monitor, stop, open, autostart, doctor and tv, with examples.">
+<meta name="description" content="Every mytvflix command: start, status, monitor, qr, stop, open, autostart, doctor and tv, with examples.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -33,6 +33,7 @@
     <tr><td><a href="#start"><code>mytvflix</code></a></td><td>Runs the Server here until <kbd>Ctrl</kbd> <kbd>C</kbd> or <code>mytvflix stop</code> (same as <code>mytvflix start</code>)</td></tr>
     <tr><td><a href="#status"><code>mytvflix status</code></a></td><td>Whether the Server is running, its version, the TV App address, the settings page and the Library counts</td></tr>
     <tr><td><a href="#monitor"><code>mytvflix monitor</code></a></td><td>Watches the running Server live, full screen: the TVs, the Library and what it does</td></tr>
+    <tr><td><a href="#qr"><code>mytvflix qr</code></a></td><td>Shows a QR code that opens MyTvFlix on an iPad or phone</td></tr>
     <tr><td><a href="#stop"><code>mytvflix stop</code></a></td><td>Stops the Server, wherever it was started</td></tr>
     <tr><td><a href="#open"><code>mytvflix open</code></a></td><td>Opens the settings page, starting the Server in the background first if needed</td></tr>
     <tr><td><a href="#autostart"><code>mytvflix autostart on|off|status</code></a></td><td>Starts the Server at every login, or stops doing so</td></tr>
@@ -80,9 +81,13 @@ Library: 6 Movies, 1 Series, 3 Episodes</pre></div>
     <tr><th>Key</th><th>What it does</th></tr>
     <tr><td><kbd>o</kbd></td><td>Opens the settings page</td></tr>
     <tr><td><kbd>d</kbd></td><td>Runs the <a href="#doctor">Doctor</a> (<kbd>↑</kbd> <kbd>↓</kbd> to scroll, <kbd>Esc</kbd> to go back)</td></tr>
+    <tr><td><kbd>p</kbd></td><td>Shows a <a href="#qr">QR code</a> that connects a phone or tablet</td></tr>
     <tr><td><kbd>q</kbd></td><td>Closes the monitor</td></tr>
   </table>
   <p class="muted">Every command uses colours in a terminal, and plain text when its output goes to a file or another program, or when <code>NO_COLOR</code> is set.</p>
+
+  <h2 id="qr">mytvflix qr</h2>
+  <p>Shows a QR code in the terminal. Point the camera of an iPad, iPhone or Android device on the same Wi-Fi at it: MyTvFlix opens in the browser, and that device is allowed to watch. Each QR code works once, for 10 minutes. The Server must be running. The settings page has the same under <strong>Phones and tablets</strong>.</p>
 
   <h2 id="stop">mytvflix stop</h2>
   <p>Stops the Server running on this computer, whether it runs in the background or in another window, and waits until it has stopped.</p>
@@ -106,7 +111,7 @@ Start at login is off. Turn it on with: mytvflix autostart on</pre></div>
 <span class="ok">✓</span> Media Folders: 2 Media Folders, all readable.
 <span class="warn">!</span> TMDB key: No TMDB key: Titles show a picture from the video instead of a poster.
     Fix: Paste a free key from themoviedb.org (Settings → API) on the settings page.
-<span class="ok">✓</span> Only approved TVs: Off: any device on this Wi-Fi can watch.
+<span class="ok">✓</span> Only approved TVs: Off: any TV or app on this Wi-Fi can watch.
 <span class="ok">✓</span> Keep awake: This computer stays awake while the TV plays.
 <span class="warn">!</span> Start at login: Off: after a restart, the Server must be started by hand.
     Fix: mytvflix autostart on</pre></div>

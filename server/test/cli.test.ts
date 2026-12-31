@@ -145,7 +145,7 @@ describe("mytvflix: help and version", { timeout: 60_000 }, () => {
     const { code, out } = await mytvflix(["help"]);
 
     expect(code).toBe(0);
-    for (const command of ["start", "status", "monitor", "stop", "open", "help"]) expect(out).toMatch(new RegExp(`^  ${command} `, "m"));
+    for (const command of ["start", "status", "monitor", "qr", "stop", "open", "help"]) expect(out).toMatch(new RegExp(`^  ${command} `, "m"));
   });
 
   it("explains each command, asked either way", async () => {
@@ -227,6 +227,19 @@ describe("mytvflix status and stop", { timeout: 60_000 }, () => {
     await startForeground(["--port", "0"]);
 
     expect((await mytvflix(["status"])).code).toBe(0);
+  });
+
+  it("shows a QR code that lets a phone or tablet in", async () => {
+    expect(await mytvflix(["qr"])).toMatchObject({ code: 1, out: expect.stringContaining("isn't running") });
+    await startForeground(["--port", "0"]);
+
+    const { code, out } = await mytvflix(["qr"]);
+
+    expect(code).toBe(0);
+    expect(out).toMatch(/(?:[ ▀▄█]{33,}\n){16}/);
+    expect(out).toContain("Point the camera of your iPad or phone at it.");
+    expect(out).toMatch(/Or type http:\/\/\S+ in its browser/);
+    expect(out, "the secret is only in the QR code").not.toContain("allow=");
   });
 
   it("stops a running Server and waits until it has stopped", async () => {

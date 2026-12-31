@@ -18,11 +18,14 @@ export function headline(paint: Paint, { server }: RunningStatus, lost = false):
 }
 
 /** Where the TV App finds the Server, and where its settings are. */
-export function connectRows(paint: Paint, { server }: RunningStatus, settingsPort: number, awake?: KeepAwakeStatus): string[] {
+export function connectRows(paint: Paint, { server }: RunningStatus, settingsPort: number, awake?: KeepAwakeStatus, howToScan = "mytvflix qr: a code to scan"): string[] {
   const label = (text: string) => paint.fg(MUTED, text.padEnd(10));
   const addresses = server.tvAppAddresses.map((a) => label("TV App") + paint.bold(paint.fg(AMBER, plain(a))));
   return [
     ...(addresses.length > 0 ? addresses : [label("TV App") + paint.fg(CRIMSON, "This computer isn't on a network")]),
+    ...(server.webAppAddresses?.[0]
+      ? [label("Phone") + paint.bold(paint.fg(AMBER, plain(server.webAppAddresses[0]))), label("") + howToScan]
+      : []),
     `${label("Settings")}${settingsUrl(settingsPort)}`,
     `${label("")}${paint.fg(MUTED, "only on this computer")}`,
     ...(awake?.available

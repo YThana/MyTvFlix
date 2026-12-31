@@ -101,8 +101,11 @@ describe("Settings page is for the Server computer only", () => {
   it("is not part of the API the TV App reaches over the Wi-Fi", async () => {
     server = await startTestServer((await mediaFolder([])).path);
 
-    expect((await fetch(`${server.baseUrl}/`)).status).toBe(404);
-    expect((await fetch(`${server.baseUrl}/api/settings`)).status).toBe(404);
+    // There, "/" is the Web App for phones and tablets.
+    expect(await (await fetch(`${server.baseUrl}/`)).text()).not.toContain("Server settings");
+    for (const path of ["/api/settings", "/api/status", "/api/approved-tvs"]) {
+      expect((await fetch(`${server.baseUrl}${path}`)).status, path).toBe(404);
+    }
   });
 
   it.skipIf(!lanAddress)("can't be reached over the Wi-Fi while the API can", async () => {
@@ -387,6 +390,7 @@ describe("The Server, for the mytvflix command", () => {
       program: process.execPath,
       dataFolder: server.dataFolder,
       tvAppAddresses: [server.baseUrl],
+      webAppAddresses: [server.baseUrl],
     });
   });
 

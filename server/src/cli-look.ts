@@ -96,7 +96,7 @@ export function statusLook(paint: Paint, status: RunningStatus, settingsPort: nu
   const connect = connectRows(paint, status, settingsPort);
   const library = libraryRows(paint, status, rightWidth - 4, 0);
   const height = twoColumns ? Math.max(connect.length, library.length) + 2 : undefined;
-  const left = panel(paint, "Watch on the TV", connect, { width: leftWidth, height });
+  const left = panel(paint, "Watch", connect, { width: leftWidth, height });
   const right = panel(paint, "Library", library, { width: rightWidth, height, left: twoColumns ? leftWidth + 1 : 1 });
   const update = status.update;
   return [

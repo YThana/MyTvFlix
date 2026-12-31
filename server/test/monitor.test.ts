@@ -12,7 +12,7 @@ const colours = new Paint(24);
 const status: RunningStatus = {
   movies: 12, series: 3, episodes: 48, titlesWithoutMatch: 0, scanning: false, scanProgress: null, unreadableFiles: [], unmatchedFiles: [],
   intros: { checking: null, queued: 0, done: 0, waiting: 0 },
-  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "node", dataFolder: "/data", tvAppAddresses: ["http://192.168.1.8:8801"] },
+  server: { id: "mac-id", name: "Mac mini", version: "0.1.0", pid: 4242, port: 8801, program: "node", dataFolder: "/data", tvAppAddresses: ["http://192.168.1.8:8801"], webAppAddresses: ["http://192.168.1.8:8801"] },
 };
 
 function view({ data, ...changes }: Partial<Omit<MonitorView, "data">> & { data?: Partial<MonitorView["data"]> } = {}): MonitorView {
@@ -53,6 +53,24 @@ describe("the live monitor", () => {
         expect(lines).toHaveLength(rows);
         for (const line of lines) expect(widthOf(line)).toBeLessThanOrEqual(columns);
       }
+    }
+  });
+
+  it("shows a QR code that connects a phone, then who connected", () => {
+    const invitation = { url: "http://mytvflix.local/#allow=AbCdEfGhIjKlMnOpQrStUv", address: "http://mytvflix.local", svg: "", expiresAt: "2026-12-30T12:10:00Z" };
+    const phone = { invitation, before: ["old"] };
+    const shown = screen(view({ phone }));
+    expect(shown).toContain("Point the camera of your iPad or phone at it.");
+    expect(shown).toMatch(/[▀▄█]{5}/);
+    expect(screen(view())).toContain("press p for a QR code to scan");
+    expect(screen(view({ phone }), 60, 12)).toContain("or open http://mytvflix.local on the device.");
+    expect(screen(view({ phone, now: Date.parse(invitation.expiresAt) }))).toContain("That QR code ran out.");
+    expect(screen(view({ phone, data: { browsers: [{ id: "old", name: "iPhone" }] } }))).not.toContain("is connected");
+    expect(screen(view({ phone, data: { browsers: [{ id: "old", name: "iPhone" }, { id: "new", name: "iPad" }] } }))).toContain("iPad is connected: it can watch now.");
+    for (const [columns, rows] of [[200, 60], [100, 32], [80, 24], [60, 20], [30, 8], [12, 3]] as const) {
+      const lines = drawMonitor(colours, view({ phone }), { columns, rows });
+      expect(lines).toHaveLength(rows);
+      for (const line of lines) expect(widthOf(line)).toBeLessThanOrEqual(columns);
     }
   });
 

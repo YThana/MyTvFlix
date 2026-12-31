@@ -51,6 +51,29 @@ export async function stopServer(settingsPort: number, { waitMs = 15_000 } = {})
   return waitFor(async () => (await serverState(settingsPort)).state === "stopped", waitMs);
 }
 
+/** A QR code's address, which lets one phone or tablet into the Web App (see approved-tvs.ts). */
+export type Invitation = { url: string; address: string; expiresAt: string };
+
+export async function inviteBrowser(settingsPort: number): Promise<Invitation> {
+  const response = await fetch(`http://127.0.0.1:${settingsPort}/api/web-app/invitation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+  });
+  if (response.status === 404) throw new Error("This Server is from before the Web App: update it with mytvflix update, or restart it.");
+  const body = (await response.json()) as Invitation & { error?: string };
+  if (!response.ok) throw new Error(body.error ?? `The Server refused (HTTP ${response.status}).`);
+  return body;
+}
+
+/** The phones and tablets allowed to use the Web App. */
+export async function allowedBrowsers(settingsPort: number): Promise<{ id: string; name: string }[]> {
+  const response = await fetch(`http://127.0.0.1:${settingsPort}/api/approved-tvs`, { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) });
+  const body = (await response.json()) as { approved?: { id: string; name: string; kind?: string }[] };
+  return (body.approved ?? []).filter((device) => device.kind === "browser");
+}
+
 /** Waits until the Server answers on its settings port; false if it didn't within the time given. */
 export function waitUntilRunning(settingsPort: number, waitMs: number): Promise<boolean> {
   return waitFor(async () => (await serverState(settingsPort)).state === "running", waitMs);
@@ -61,6 +84,8 @@ export function describeStatus(status: RunningStatus, settingsPort: number): str
   const { server } = status;
   const lines = [`MyTvFlix Server ${server.version} is running as "${server.name}" (process ${server.pid}).`];
   for (const address of server.tvAppAddresses) lines.push(`TV App address: ${address}`);
+  // Not said by a Server from before the Web App.
+  if (server.webAppAddresses?.[0]) lines.push(`Phones and tablets: ${server.webAppAddresses[0]} (in the browser; mytvflix qr shows a code to scan)`);
   if (server.tvAppAddresses.length === 0) lines.push("TV App address: none (this computer isn't on a network)");
   lines.push(`Settings: ${settingsUrl(settingsPort)} (opens only on this computer)`);
   lines.push(

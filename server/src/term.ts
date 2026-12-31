@@ -34,6 +34,12 @@ export class Paint {
     return this.depth === 1 || text === "" ? text : `\x1b[1m${text}\x1b[22m`;
   }
 
+  /** Black on white. Without colours, the shapes are swapped: right for a dark terminal, as nearly all are. */
+  darkOnLight(blocks: string): string {
+    if (this.depth === 1) return blocks.replace(/[ ▀▄█]/g, (c) => ({ " ": "█", "▀": "▄", "▄": "▀", "█": " " })[c]!);
+    return `\x1b[${this.depth < 8 ? "30;107" : "38;5;16;48;5;231"}m${blocks}\x1b[39;49m`;
+  }
+
   private code({ rgb, basic }: Color): string {
     if (this.depth >= 24) return `38;2;${rgb.join(";")}`;
     if (this.depth < 8) return String(basic);
