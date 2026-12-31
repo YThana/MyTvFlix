@@ -465,6 +465,48 @@ class PlayerViewModelTest {
         assertEquals(emptyList<Any>(), progressReports())
     }
 
+    // ---- Leaving the TV App with the player open (Home button, TV off) and coming back ----
+
+    @Test
+    fun `coming back to the TV App loads the video afresh, once`() = runTest(dispatcher) {
+        val player = playing(Playback(Watchable.Movie("m1"), blackGold))
+        assertFalse(player.onReturn()) // The screen showing for the first time is not a return.
+
+        player.onAway(ended = false)
+        assertTrue(player.onReturn())
+        assertFalse(player.onReturn())
+    }
+
+    @Test
+    fun `coming back to a message that playback has stopped loads nothing`() = runTest(dispatcher) {
+        val player = playing(Playback(Watchable.Movie("m1"), blackGold))
+        player.onPlaybackError(errorCode = 2001)
+
+        player.onAway(ended = false)
+        assertFalse(player.onReturn())
+        assertEquals(PlayerError.ServerLost, player.state.value.error)
+    }
+
+    @Test
+    fun `coming back to an Episode that had ended doesn't offer the next Episode again, until it ends again`() = runTest(dispatcher) {
+        nextEpisode("e1", episodeJson("e2", season = 1, episode = 2, name = "Lies"))
+        val player = playing(Playback(Watchable.Episode("e1"), blackGold, episodeOf = inDark))
+        player.onEnded()
+        advanceTimeBy(1)
+        player.cancelNextEpisode()
+
+        player.onAway(ended = true)
+        assertTrue(player.onReturn())
+        player.onEnded() // Loaded again at its end, Media3 says once more that it has ended.
+        advanceTimeBy(1)
+        assertNull(player.state.value.nextEpisode)
+
+        player.onEnded() // Played again to the end.
+        advanceTimeBy(1)
+        assertEquals("Lies", player.state.value.nextEpisode!!.episode.displayName)
+        player.cancelNextEpisode()
+    }
+
     // ---- Skip intro ----
 
     @Test

@@ -419,6 +419,7 @@ class PlayerViewModel(
         ticker?.cancel()
         if (playing && _state.value.error == null) {
             hasPlayed = true
+            endedBeforeAway = false
             ticker = viewModelScope.launch {
                 while (isActive) {
                     delay(PROGRESS_REPORT_INTERVAL_MS)
@@ -440,6 +441,29 @@ class PlayerViewModel(
         creditsJob?.cancel()
         countdown?.cancel()
         reportProgress(reportScope ?: viewModelScope)
+    }
+
+    // ---- Leaving the TV App with the player open, and coming back ----
+
+    private var away = false
+    /** The file had ended when the viewer left: loading it again on return makes Media3 say so once more. */
+    private var endedBeforeAway = false
+
+    /**
+     * The TV App left the screen with the player open (Home button, TV off), maybe until tomorrow. The
+     * screen stops the player, giving up its decoders, sound output and connection to the Server: held
+     * through the TV's standby and a Server restart, they can come back with sound and picture out of step.
+     */
+    fun onAway(ended: Boolean) {
+        away = true
+        endedBeforeAway = ended
+    }
+
+    /** The TV App is on screen: whether the player was stopped by [onAway] and should load the video again, where it was. */
+    fun onReturn(): Boolean {
+        val wasAway = away
+        away = false
+        return wasAway && _state.value.error == null
     }
 
     // ---- Skip intro ----
@@ -636,6 +660,10 @@ class PlayerViewModel(
      * The countdown runs on the ViewModel's dispatcher, so tests drive it in virtual time.
      */
     fun onEnded() {
+        if (endedBeforeAway) {
+            endedBeforeAway = false
+            return
+        }
         val item = playback.item as? Watchable.Episode ?: return
         val seriesId = playback.episodeOf?.seriesId ?: return
         if (countdown?.isActive == true || creditsJob?.isActive == true) return
