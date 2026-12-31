@@ -206,8 +206,14 @@ fun PlayerScreen(viewModel: PlayerViewModel, onPlayNext: (Playback) -> Unit) {
         }
     }
 
-    // The TV App leaving the screen (Home button, TV off) pauses, which reports Watch Progress.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
+    // The TV App leaving the screen (Home button, TV off) pauses, which reports Watch Progress, and stops
+    // the player. Coming back loads the video afresh at the same position, paused.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        viewModel.onAway(ended = player.playbackState == Player.STATE_ENDED)
+        player.pause()
+        player.stop()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (viewModel.onReturn()) player.prepare() }
 
     LaunchedEffect(player, state.subtitleRequest, state.audioRequest) {
         player.trackSelectionParameters = player.trackSelectionParameters.withRequests(state, player.currentTracks)
